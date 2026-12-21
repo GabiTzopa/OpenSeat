@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { RotateCcw, Users, Check } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { useOpenSeat } from '../context/OpenSeatContext';
 
 export function ProfileView() {
@@ -73,18 +73,18 @@ export function ProfileView() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-xl space-y-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-charcoal sm:text-3xl">
           Your Table Card
         </h1>
-        <p className="mt-1 text-sm text-charcoal-muted">
+        <p className="mt-1.5 text-sm text-charcoal-muted">
           Shown to hosts when you request an open seat and to guests joining your tables.
         </p>
       </div>
 
-      {/* Preview Header Card */}
-      <div className="flex items-center gap-4 rounded-3xl border border-sand bg-card p-5 shadow-xs">
+      {/* Minimal Identity Header */}
+      <div className="flex items-center gap-4 border-b border-sand/70 pb-6">
         <div
           className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white"
           style={{ backgroundColor: profile.avatarColor }}
@@ -92,27 +92,21 @@ export function ProfileView() {
           {profile.avatarInitials}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-charcoal">
-              {profile.name}, {profile.age}
-            </h2>
-            <span className="rounded-full bg-sand-soft px-2.5 py-0.5 text-xs font-semibold text-charcoal-muted">
-              {profile.neighborhood}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-charcoal-muted">{profile.vibeBio}</p>
+          <p className="text-lg font-bold text-charcoal">
+            {profile.name}, {profile.age}
+          </p>
+          <p className="text-xs font-medium text-charcoal-muted">
+            {profile.neighborhood}
+          </p>
         </div>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 rounded-3xl border border-sand bg-card p-6 shadow-xs"
-      >
-        <div className="grid gap-4 sm:grid-cols-3">
+      <form onSubmit={handleSubmit} className="space-y-7">
+        <div className="grid gap-6 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <label
               htmlFor="profile-name"
-              className="block text-xs font-bold uppercase tracking-wider text-charcoal-muted"
+              className="block text-xs font-semibold uppercase tracking-wider text-charcoal-muted"
             >
               Your name
             </label>
@@ -121,14 +115,14 @@ export function ProfileView() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
+              className="mt-2 w-full border-0 border-b border-sand bg-transparent pb-2 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
               required
             />
           </div>
           <div>
             <label
               htmlFor="profile-age"
-              className="block text-xs font-bold uppercase tracking-wider text-charcoal-muted"
+              className="block text-xs font-semibold uppercase tracking-wider text-charcoal-muted"
             >
               Age
             </label>
@@ -139,7 +133,7 @@ export function ProfileView() {
               max={99}
               value={age}
               onChange={(e) => setAge(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
+              className="mt-2 w-full border-0 border-b border-sand bg-transparent pb-2 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
               required
             />
           </div>
@@ -148,7 +142,7 @@ export function ProfileView() {
         <div>
           <label
             htmlFor="profile-neighborhood"
-            className="block text-xs font-bold uppercase tracking-wider text-charcoal-muted"
+            className="block text-xs font-semibold uppercase tracking-wider text-charcoal-muted"
           >
             Neighborhood
           </label>
@@ -157,7 +151,7 @@ export function ProfileView() {
             type="text"
             value={neighborhood}
             onChange={(e) => setNeighborhood(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
+            className="mt-2 w-full border-0 border-b border-sand bg-transparent pb-2 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
             required
           />
         </div>
@@ -165,33 +159,30 @@ export function ProfileView() {
         <div>
           <label
             htmlFor="profile-vibe"
-            className="block text-xs font-bold uppercase tracking-wider text-charcoal-muted"
+            className="block text-xs font-semibold uppercase tracking-wider text-charcoal-muted"
           >
             Short vibe bio
           </label>
           <textarea
             id="profile-vibe"
-            rows={3}
+            rows={2}
             value={vibeBio}
             onChange={(e) => setVibeBio(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
+            className="mt-2 w-full resize-none border-0 border-b border-sand bg-transparent pb-2 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
             required
           />
         </div>
 
         {/* Optional +1 Companion */}
-        <div className="rounded-2xl border border-sand bg-paper/60 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Users className="h-4 w-4 text-terracotta" />
-              <div>
-                <p className="text-sm font-semibold text-charcoal">
-                  Default +1 friend companion
-                </p>
-                <p className="text-xs text-charcoal-muted">
-                  Pre-fills when you request a +1 welcome table.
-                </p>
-              </div>
+        <div className="border-t border-sand/70 pt-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-charcoal">
+                Default +1 friend companion
+              </p>
+              <p className="text-xs text-charcoal-muted">
+                Pre-fills when you request a +1 welcome table.
+              </p>
             </div>
             <button
               type="button"
@@ -212,11 +203,11 @@ export function ProfileView() {
           </div>
 
           {hasPlusOne && (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="profile-plusone-name"
-                  className="block text-xs font-semibold text-charcoal-muted"
+                  className="block text-xs font-medium text-charcoal-muted"
                 >
                   Friend&apos;s first name
                 </label>
@@ -226,13 +217,13 @@ export function ProfileView() {
                   value={friendName}
                   onChange={(e) => setFriendName(e.target.value)}
                   placeholder="Sam"
-                  className="mt-1 w-full rounded-xl border border-sand bg-card px-3 py-2 text-sm text-charcoal focus:border-terracotta focus:outline-none"
+                  className="mt-1.5 w-full border-0 border-b border-sand bg-transparent pb-2 text-sm text-charcoal focus:border-terracotta focus:outline-none"
                 />
               </div>
               <div>
                 <label
                   htmlFor="profile-plusone-relation"
-                  className="block text-xs font-semibold text-charcoal-muted"
+                  className="block text-xs font-medium text-charcoal-muted"
                 >
                   How you know them
                 </label>
@@ -242,7 +233,7 @@ export function ProfileView() {
                   value={friendRelation}
                   onChange={(e) => setFriendRelation(e.target.value)}
                   placeholder="Best friend"
-                  className="mt-1 w-full rounded-xl border border-sand bg-card px-3 py-2 text-sm text-charcoal focus:border-terracotta focus:outline-none"
+                  className="mt-1.5 w-full border-0 border-b border-sand bg-transparent pb-2 text-sm text-charcoal focus:border-terracotta focus:outline-none"
                 />
               </div>
             </div>
@@ -252,29 +243,28 @@ export function ProfileView() {
         {error && (
           <p
             role="alert"
-            className="rounded-xl bg-terracotta-soft px-3.5 py-2 text-xs font-semibold text-terracotta-dark"
+            className="text-xs font-semibold text-terracotta-dark"
           >
             {error}
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sand/70 pt-6">
           <button
             type="button"
             onClick={() => void handleReset()}
-            className="inline-flex items-center gap-2 rounded-xl border border-sand bg-cream px-4 py-2.5 text-sm font-semibold text-charcoal-muted transition-colors hover:bg-paper hover:text-charcoal"
+            className="inline-flex items-center gap-2 rounded-full border border-sand px-5 py-2.5 text-xs font-semibold text-charcoal-muted transition-colors hover:bg-paper hover:text-charcoal sm:text-sm"
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset demo data</span>
           </button>
 
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-terracotta-dark disabled:opacity-60"
+            className="rounded-full bg-terracotta px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-terracotta-dark disabled:opacity-60"
           >
-            <Check className="h-4 w-4" />
-            <span>{saving ? 'Saving...' : 'Save profile'}</span>
+            {saving ? 'Saving...' : 'Save profile'}
           </button>
         </div>
       </form>

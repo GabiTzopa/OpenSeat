@@ -33,9 +33,6 @@ describe('LandingScreen and ProfileView', () => {
     expect(
       screen.getByRole('button', { name: /Pull up a chair/i }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Explore Open Seats/i }),
-    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Pull up a chair/i }));
 

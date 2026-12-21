@@ -56,8 +56,9 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
       expect(screen.getByText('Vinyl & vermouth night')).toBeInTheDocument();
     });
 
-    // Also present in My Tables Hosting
+    // Also present in My Tables Hosting tab
     await user.click(screen.getByText('Nav Tables'));
+    await user.click(screen.getByRole('tab', { name: /Hosting/i }));
     expect(screen.getByText('Vinyl & vermouth night')).toBeInTheDocument();
   });
 
@@ -115,7 +116,8 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
       within(chatDialog).getByRole('button', { name: /Close chat/i }),
     );
 
-    // Accept Liam Patel (+1 Hannah -> takes remaining 2 seats on table-host-1)
+    // Switch to Hosting tab to accept Liam Patel (+1 Hannah -> takes remaining 2 seats on table-host-1)
+    await user.click(screen.getByRole('tab', { name: /Hosting/i }));
     const liamRequest = screen.getByText(/Liam Patel/i).closest('div[data-request-card]');
     expect(liamRequest).not.toBeNull();
     await user.click(
@@ -169,6 +171,7 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
     });
 
     await user.click(screen.getByText('Nav Tables'));
+    await user.click(screen.getByRole('tab', { name: /Hosting/i }));
 
     // Chloe Kim appears in Seated pills
     expect(screen.getByText('Chloe Kim')).toBeInTheDocument();
