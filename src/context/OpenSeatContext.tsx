@@ -8,16 +8,27 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  requestBrowserLocation,
+  resolveUserCoords,
+} from '../services/locationService';
 import { createTableService, type TableService } from '../services/tableService';
 import type {
   AttendanceOutcome,
   CreateTableInput,
+  DiscoverPreferences,
+  GeoCoords,
   OpenSeatSnapshot,
   RequestSeatInput,
   TableListing,
+  UserLocationState,
   UserProfile,
 } from '../types/openseat';
-import { isTableExpired } from '../utils/tableHelpers';
+import {
+  applyDiscoverFiltersAndSort,
+  countActivePreferences,
+  DEFAULT_DISCOVER_PREFERENCES,
+} from '../utils/tableHelpers';
 
 export type NavTab = 'discover' | 'host' | 'tables' | 'profile';
 export type DiscoverFilter = 'All' | 'Tonight' | 'Group-first' | '+1 Welcome';
@@ -41,6 +52,10 @@ interface OpenSeatContextValue {
   activeChatTableId: string | null;
   toasts: ToastMessage[];
   discoverTables: TableListing[];
+  preferences: DiscoverPreferences;
+  activePreferenceCount: number;
+  location: UserLocationState;
+  userCoords: GeoCoords | null;
   pendingIncomingCount: number;
   enterApp: (initialTab?: NavTab) => void;
   setActiveTab: (tab: NavTab) => void;
@@ -56,6 +71,12 @@ interface OpenSeatContextValue {
   ) => Promise<void>;
   sendMessage: (tableId: string, text: string) => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  updatePreferences: (patch: Partial<DiscoverPreferences>) => Promise<void>;
+  resetPreferences: () => Promise<void>;
+  requestGeolocation: () => Promise<void>;
+  setManualArea: (area: string | null) => Promise<void>;
+  clearLocation: () => Promise<void>;
+  dismissLocationPrompt: () => Promise<void>;
   markAttendance: (
     tableId: string,
     guestId: string,
@@ -72,6 +93,13 @@ interface OpenSeatContextValue {
 }
 
 const OpenSeatContext = createContext<OpenSeatContextValue | null>(null);
+
+const DEFAULT_LOCATION: UserLocationState = {
+  status: 'idle',
+  coords: null,
+  manualArea: null,
+  dismissedPrompt: false,
+};
 
 export function OpenSeatProvider({
   children,
@@ -234,6 +262,100 @@ export function OpenSeatProvider({
     [pushToast, refresh],
   );
 
+  const updatePreferences = useCallback(
+    async (patch: Partial<DiscoverPreferences>) => {
+      const next = await serviceRef.current.updatePreferences(patch);
+      setSnapshot((prev) => (prev ? { ...prev, preferences: next } : prev));
+    },
+    [],
+  );
+
+  const resetPreferences = useCallback(async () => {
+    const next = await serviceRef.current.updatePreferences({
+      ...DEFAULT_DISCOVER_PREFERENCES,
+    });
+    setDiscoverFilter('All');
+    setSnapshot((prev) => (prev ? { ...prev, preferences: next } : prev));
+  }, []);
+
+  const requestGeolocation = useCallback(async () => {
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            location: { ...prev.location, status: 'requesting' },
+          }
+        : prev,
+    );
+
+    const result = await requestBrowserLocation();
+    const nextLoc: UserLocationState = {
+      status: result.status,
+      coords: result.coords,
+      manualArea:
+        result.status === 'granted'
+          ? null
+          : (snapshot?.location.manualArea ?? null),
+      dismissedPrompt: result.status === 'granted',
+    };
+    const saved = await serviceRef.current.updateLocation(nextLoc);
+    setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
+
+    if (result.status === 'granted') {
+      pushToast({
+        title: 'Location enabled',
+        subtitle: 'Showing approximate distance to nearby Tables.',
+        tone: 'seated',
+      });
+    } else {
+      pushToast({
+        title:
+          result.status === 'denied'
+            ? 'Location permission declined'
+            : 'Location unavailable',
+        subtitle: 'Pick a rough neighborhood instead—no exact coordinates needed.',
+        tone: 'neutral',
+      });
+    }
+  }, [pushToast, snapshot?.location.manualArea]);
+
+  const setManualArea = useCallback(
+    async (area: string | null) => {
+      const nextLoc: UserLocationState = {
+        status: snapshot?.location.status === 'denied' ? 'denied' : 'idle',
+        coords: null,
+        manualArea: area,
+        dismissedPrompt: true,
+      };
+      const saved = await serviceRef.current.updateLocation(nextLoc);
+      setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
+      if (area) {
+        pushToast({
+          title: `Area set to ${area}`,
+          subtitle: 'Showing approximate distances from your neighborhood.',
+          tone: 'neutral',
+        });
+      }
+    },
+    [pushToast, snapshot?.location.status],
+  );
+
+  const clearLocation = useCallback(async () => {
+    const saved = await serviceRef.current.updateLocation({
+      ...DEFAULT_LOCATION,
+    });
+    setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
+  }, []);
+
+  const dismissLocationPrompt = useCallback(async () => {
+    const nextLoc: UserLocationState = {
+      ...(snapshot?.location ?? DEFAULT_LOCATION),
+      dismissedPrompt: true,
+    };
+    const saved = await serviceRef.current.updateLocation(nextLoc);
+    setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
+  }, [snapshot?.location]);
+
   const markAttendance = useCallback(
     async (tableId: string, guestId: string, outcome: AttendanceOutcome) => {
       const next = await serviceRef.current.markAttendance(
@@ -279,6 +401,7 @@ export function OpenSeatProvider({
     setSnapshot(seed);
     setSkippedTableIds([]);
     setActiveChatTableId(null);
+    setDiscoverFilter('All');
     pushToast({
       title: 'Demo tables refreshed',
       subtitle: 'All mock tables, requests, and chats are back to defaults.',
@@ -294,6 +417,10 @@ export function OpenSeatProvider({
     setActiveChatTableId(null);
   }, []);
 
+  const preferences = snapshot?.preferences ?? DEFAULT_DISCOVER_PREFERENCES;
+  const location = snapshot?.location ?? DEFAULT_LOCATION;
+  const userCoords = useMemo(() => resolveUserCoords(location), [location]);
+
   const discoverTables = useMemo(() => {
     if (!snapshot) return [];
     const activeRequestedTableIds = new Set(
@@ -305,19 +432,19 @@ export function OpenSeatProvider({
         .map((r) => r.tableId),
     );
 
-    return snapshot.tables.filter((table) => {
-      if (table.isPrivateOneOnOne) return false;
-      if (isTableExpired(table)) return false;
-      if (table.openSeatsRemaining <= 0) return false;
-      if (skippedTableIds.includes(table.id)) return false;
-      if (activeRequestedTableIds.has(table.id)) return false;
-
-      if (discoverFilter === 'Tonight') return table.isTonight;
-      if (discoverFilter === 'Group-first') return table.isGroupFirst;
-      if (discoverFilter === '+1 Welcome') return table.plusOneWelcome;
-      return true;
+    return applyDiscoverFiltersAndSort(snapshot.tables, {
+      quickFilter: discoverFilter,
+      preferences,
+      userCoords,
+      skippedTableIds,
+      activeRequestedTableIds,
     });
-  }, [discoverFilter, skippedTableIds, snapshot]);
+  }, [discoverFilter, preferences, skippedTableIds, snapshot, userCoords]);
+
+  const activePreferenceCount = useMemo(
+    () => countActivePreferences(preferences),
+    [preferences],
+  );
 
   const pendingIncomingCount = useMemo(() => {
     if (!snapshot) return 0;
@@ -345,6 +472,10 @@ export function OpenSeatProvider({
       activeChatTableId,
       toasts,
       discoverTables,
+      preferences,
+      activePreferenceCount,
+      location,
+      userCoords,
       pendingIncomingCount,
       enterApp,
       setActiveTab,
@@ -357,6 +488,12 @@ export function OpenSeatProvider({
       respondToRequest,
       sendMessage,
       updateProfile,
+      updatePreferences,
+      resetPreferences,
+      requestGeolocation,
+      setManualArea,
+      clearLocation,
+      dismissLocationPrompt,
       markAttendance,
       submitNextRoundPicks,
       resetDemo,
@@ -366,30 +503,40 @@ export function OpenSeatProvider({
     }),
     [
       activeChatTableId,
+      activePreferenceCount,
       activeTab,
+      clearLocation,
       closeTableChat,
       createTable,
       discoverFilter,
       discoverMode,
       discoverTables,
+      dismissLocationPrompt,
       dismissToast,
       enterApp,
       hasEnteredApp,
       loading,
+      location,
       markAttendance,
       openTableChat,
       pendingIncomingCount,
+      preferences,
+      requestGeolocation,
       requestSeat,
       resetDemo,
+      resetPreferences,
       resetSkipped,
       respondToRequest,
       sendMessage,
+      setManualArea,
       skipTable,
       skippedTableIds,
       snapshot,
       submitNextRoundPicks,
       toasts,
+      updatePreferences,
       updateProfile,
+      userCoords,
     ],
   );
 

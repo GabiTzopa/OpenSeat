@@ -3,15 +3,22 @@ import type {
   AttendanceOutcome,
   ChatMessage,
   CreateTableInput,
+  DiscoverPreferences,
   OpenSeatSnapshot,
   RequestSeatInput,
   SeatRequest,
   TableListing,
+  UserLocationState,
   UserProfile,
 } from '../types/openseat';
-import { isTableExpired } from '../utils/tableHelpers';
+import { resolveNeighborhoodCoords } from './locationService';
+import {
+  DEFAULT_DISCOVER_PREFERENCES,
+  isTableExpired,
+  vibeToCategory,
+} from '../utils/tableHelpers';
 
-export const STORAGE_KEY = 'openseat_mvp_state_v2';
+export const STORAGE_KEY = 'openseat_mvp_state_v3';
 
 export interface TableService {
   getSnapshot(): Promise<OpenSeatSnapshot>;
@@ -23,6 +30,10 @@ export interface TableService {
   ): Promise<SeatRequest>;
   sendMessage(tableId: string, text: string): Promise<ChatMessage>;
   updateProfile(patch: Partial<UserProfile>): Promise<UserProfile>;
+  updatePreferences(
+    patch: Partial<DiscoverPreferences>,
+  ): Promise<DiscoverPreferences>;
+  updateLocation(next: UserLocationState): Promise<UserLocationState>;
   markAttendance(
     tableId: string,
     guestId: string,
@@ -91,11 +102,28 @@ export class MockTableService implements TableService {
       if (!parsed.profile.reliability) {
         parsed.profile.reliability = { attendedCount: 0, totalCount: 0 };
       }
-      if (!parsed.nextRoundPicksByTable || typeof parsed.nextRoundPicksByTable !== 'object') {
+      if (
+        !parsed.nextRoundPicksByTable ||
+        typeof parsed.nextRoundPicksByTable !== 'object'
+      ) {
         parsed.nextRoundPicksByTable = {};
       }
-      if (!parsed.mutualNextRoundByTable || typeof parsed.mutualNextRoundByTable !== 'object') {
+      if (
+        !parsed.mutualNextRoundByTable ||
+        typeof parsed.mutualNextRoundByTable !== 'object'
+      ) {
         parsed.mutualNextRoundByTable = {};
+      }
+      if (!parsed.preferences || typeof parsed.preferences !== 'object') {
+        parsed.preferences = { ...DEFAULT_DISCOVER_PREFERENCES };
+      }
+      if (!parsed.location || typeof parsed.location !== 'object') {
+        parsed.location = {
+          status: 'idle',
+          coords: null,
+          manualArea: null,
+          dismissedPrompt: false,
+        };
       }
       return parsed;
     } catch {
@@ -134,15 +162,20 @@ export class MockTableService implements TableService {
     const { profile } = state;
     const friendName = input.hostFriendName?.trim() || '';
     const tableId = makeId('table');
-    const defaultOffsetHours = input.isTonight ? 4 : 30;
+    const defaultOffsetHours = input.isTonight ? 0.8 : 30;
     const startsAt =
       input.startsAt ||
       new Date(Date.now() + defaultOffsetHours * 3_600_000).toISOString();
+    const fallbackCoords = resolveNeighborhoodCoords(neighborhood);
 
     const newTable: TableListing = {
       id: tableId,
       title,
       vibe: input.vibe,
+      category: input.category ?? vibeToCategory(input.vibe),
+      intent: input.intent ?? 'Either — Open to vibe',
+      lat: input.lat ?? fallbackCoords.lat,
+      lng: input.lng ?? fallbackCoords.lng,
       dateTimeLabel: input.dateTimeLabel.trim() || 'Tonight · 8:00 PM',
       startsAt,
       isTonight: input.isTonight,
@@ -430,6 +463,26 @@ export class MockTableService implements TableService {
     return structuredClone(nextProfile);
   }
 
+  async updatePreferences(
+    patch: Partial<DiscoverPreferences>,
+  ): Promise<DiscoverPreferences> {
+    const state = this.readState();
+    const nextPreferences: DiscoverPreferences = {
+      ...state.preferences,
+      ...patch,
+    };
+    state.preferences = nextPreferences;
+    this.writeState(state);
+    return structuredClone(nextPreferences);
+  }
+
+  async updateLocation(next: UserLocationState): Promise<UserLocationState> {
+    const state = this.readState();
+    state.location = { ...next };
+    this.writeState(state);
+    return structuredClone(state.location);
+  }
+
   async markAttendance(
     tableId: string,
     guestId: string,
@@ -516,6 +569,10 @@ export class MockTableService implements TableService {
         id: oneOnOneId,
         title: `1-on-1 Coffee with ${partner.name}`,
         vibe: 'Coffee & Walk',
+        category: 'Coffee & Café',
+        intent: 'Dating / 1-on-1',
+        lat: sourceTable.lat,
+        lng: sourceTable.lng,
         dateTimeLabel: 'This week · Pick a time',
         startsAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
         isTonight: false,

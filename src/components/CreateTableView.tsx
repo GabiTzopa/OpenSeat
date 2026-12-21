@@ -1,13 +1,29 @@
 import { useState, type FormEvent } from 'react';
 import { useOpenSeat } from '../context/OpenSeatContext';
-import type { TableVibe } from '../types/openseat';
+import type { TableCategory, TableIntent, TableVibe } from '../types/openseat';
 
-const VIBE_OPTIONS: TableVibe[] = [
-  'Games & Drinks',
-  'Food & Late Night',
-  'Coffee & Walk',
-  'Live & Local',
-  'Active & Casual',
+const CATEGORY_TO_VIBE: Record<TableCategory, TableVibe> = {
+  'Coffee & Café': 'Coffee & Walk',
+  'Active / Sports': 'Active & Casual',
+  'Food & Drinks': 'Food & Late Night',
+  'Games & Trivia': 'Games & Drinks',
+  'Music & Events': 'Live & Local',
+  'Chill Walk': 'Coffee & Walk',
+};
+
+const CATEGORY_OPTIONS: TableCategory[] = [
+  'Coffee & Café',
+  'Active / Sports',
+  'Food & Drinks',
+  'Games & Trivia',
+  'Music & Events',
+  'Chill Walk',
+];
+
+const INTENT_OPTIONS: TableIntent[] = [
+  'Dating / 1-on-1',
+  'Friends & Group Hangouts',
+  'Either — Open to vibe',
 ];
 
 const DAY_PRESETS = ['Tonight', 'Tomorrow', 'Fri', 'Sat', 'Sun'] as const;
@@ -23,7 +39,8 @@ export function CreateTableView() {
   const { snapshot, createTable, setActiveTab } = useOpenSeat();
 
   const [title, setTitle] = useState('');
-  const [vibe, setVibe] = useState<TableVibe>('Games & Drinks');
+  const [category, setCategory] = useState<TableCategory>('Games & Trivia');
+  const [intent, setIntent] = useState<TableIntent>('Either — Open to vibe');
   const [dayPreset, setDayPreset] = useState<string>('Tonight');
   const [timeText, setTimeText] = useState('8:00 PM');
   const [neighborhood, setNeighborhood] = useState(
@@ -61,7 +78,9 @@ export function CreateTableView() {
     try {
       await createTable({
         title: title.trim(),
-        vibe,
+        vibe: CATEGORY_TO_VIBE[category],
+        category,
+        intent,
         dateTimeLabel: `${dayPreset} · ${timeText.trim() || '8:00 PM'}`,
         isTonight: dayPreset === 'Tonight',
         neighborhood: neighborhood.trim(),
@@ -119,20 +138,47 @@ export function CreateTableView() {
         {/* Vibe / Category */}
         <div>
           <span className="block text-xs font-semibold uppercase tracking-wider text-charcoal-muted">
-            Vibe
+            Table vibe / category
           </span>
           <div className="mt-3 flex flex-wrap gap-2">
-            {VIBE_OPTIONS.map((option) => {
-              const active = vibe === option;
+            {CATEGORY_OPTIONS.map((option) => {
+              const active = category === option;
               return (
                 <button
                   key={option}
                   type="button"
-                  onClick={() => setVibe(option)}
+                  onClick={() => setCategory(option)}
                   aria-pressed={active}
                   className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-charcoal text-cream'
+                      : 'bg-paper text-charcoal-muted hover:text-charcoal'
+                  }`}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Looking For (Intent) */}
+        <div className="border-t border-sand/70 pt-6">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-charcoal-muted">
+            Looking for
+          </span>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {INTENT_OPTIONS.map((option) => {
+              const active = intent === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setIntent(option)}
+                  aria-pressed={active}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-terracotta text-white'
                       : 'bg-paper text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -177,7 +223,7 @@ export function CreateTableView() {
                 onClick={() => setTimeText(preset)}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   timeText === preset
-                    ? 'bg-terracotta-soft text-terracotta-dark font-semibold'
+                    ? 'bg-terracotta-soft font-semibold text-terracotta-dark'
                     : 'text-charcoal-muted hover:bg-paper hover:text-charcoal'
                 }`}
               >
@@ -274,7 +320,7 @@ export function CreateTableView() {
                 onClick={() => setIcebreakerPrompt(preset)}
                 className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
                   icebreakerPrompt === preset
-                    ? 'bg-terracotta-soft text-terracotta-dark font-semibold'
+                    ? 'bg-terracotta-soft font-semibold text-terracotta-dark'
                     : 'bg-paper text-charcoal-muted hover:text-charcoal'
                 }`}
               >
@@ -320,6 +366,7 @@ export function CreateTableView() {
               />
             </button>
           </div>
+
           <div className="flex items-center justify-between gap-4 py-4">
             <div>
               <p className="text-sm font-semibold text-charcoal">

@@ -1,10 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { MapPin, RotateCcw } from 'lucide-react';
 import { useOpenSeat } from '../context/OpenSeatContext';
+import { MANUAL_AREA_OPTIONS } from '../services/locationService';
 import { formatReliabilityLabel } from '../utils/tableHelpers';
 
 export function ProfileView() {
-  const { snapshot, updateProfile, resetDemo } = useOpenSeat();
+  const {
+    snapshot,
+    location,
+    updateProfile,
+    requestGeolocation,
+    setManualArea,
+    clearLocation,
+    resetDemo,
+  } = useOpenSeat();
   const profile = snapshot?.profile;
 
   const [name, setName] = useState(profile?.name ?? '');
@@ -172,6 +181,75 @@ export function ProfileView() {
             className="mt-2 w-full resize-none border-0 border-b border-sand bg-transparent pb-2 text-sm font-medium text-charcoal focus:border-terracotta focus:outline-none"
             required
           />
+        </div>
+
+        {/* Location Preferences Row */}
+        <div className="space-y-3 border-t border-sand/70 pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-terracotta" />
+              <div>
+                <p className="text-sm font-semibold text-charcoal">Location</p>
+                <p className="text-xs text-charcoal-muted">
+                  {location.status === 'granted'
+                    ? 'Using browser location (approximate distance only)'
+                    : location.manualArea
+                      ? `Manual area: ${location.manualArea}`
+                      : location.status === 'denied'
+                        ? 'Permission declined — pick an area manually'
+                        : 'Not set — optional for nearest distance sorting'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={location.status === 'requesting'}
+                onClick={() => void requestGeolocation()}
+                className="rounded-full border border-sand px-3.5 py-1.5 text-xs font-semibold text-charcoal transition-colors hover:bg-paper disabled:opacity-60"
+              >
+                {location.status === 'requesting'
+                  ? 'Requesting...'
+                  : location.status === 'granted'
+                    ? 'Refresh location'
+                    : 'Use my location'}
+              </button>
+              {(location.status === 'granted' || location.manualArea) && (
+                <button
+                  type="button"
+                  onClick={() => void clearLocation()}
+                  className="rounded-full px-3 py-1.5 text-xs font-medium text-charcoal-muted hover:text-charcoal"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="profile-manual-area"
+              className="text-xs text-charcoal-muted"
+            >
+              Or pick neighborhood:
+            </label>
+            <select
+              id="profile-manual-area"
+              value={location.manualArea ?? ''}
+              onChange={(e) =>
+                void setManualArea(e.target.value ? e.target.value : null)
+              }
+              className="rounded-full border border-sand bg-card px-3 py-1 text-xs font-medium text-charcoal focus:border-terracotta focus:outline-none"
+            >
+              <option value="">None</option>
+              {MANUAL_AREA_OPTIONS.map((area) => (
+                <option key={area} value={area}>
+                  {area}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Optional +1 Companion */}

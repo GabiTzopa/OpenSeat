@@ -10,6 +10,7 @@ import { SeatCircles } from './SeatCircles';
 interface TableCardProps {
   table: TableListing;
   isOwnTable: boolean;
+  distanceLabel?: string | null;
   onSkip?: () => void;
   onRequestSeat?: () => void;
   onManageOwnTable?: () => void;
@@ -19,6 +20,7 @@ interface TableCardProps {
 export function TableCard({
   table,
   isOwnTable,
+  distanceLabel,
   onSkip,
   onRequestSeat,
   onManageOwnTable,
@@ -40,10 +42,11 @@ export function TableCard({
   return (
     <article className="flex h-full flex-col justify-between rounded-3xl border border-sand/70 bg-card p-6 sm:p-8">
       <div>
-        {/* 1. Title + Time/Neighborhood + Countdown (with at most 1 subtle badge) */}
+        {/* 1. Title + Time/Neighborhood + Distance + Countdown (with at most 1 subtle badge) */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs font-medium tracking-wide text-charcoal-muted">
-            {table.dateTimeLabel} · {table.neighborhood} · {countdown}
+            {table.dateTimeLabel} · {table.neighborhood}
+            {distanceLabel ? ` · ${distanceLabel}` : ''} · {countdown}
           </p>
           {singleBadge && (
             <span
@@ -121,7 +124,8 @@ export function TableCard({
                 {table.venueHint && table.venueHint !== table.neighborhood
                   ? `${table.venueHint} · `
                   : ''}
-                {table.publicVenue ? 'Public venue' : 'Private spot'} · {table.vibe}
+                {table.publicVenue ? 'Public venue' : 'Private spot'} ·{' '}
+                {table.category} · {table.intent}
                 {table.instantClaim ? ' · Instant claim' : ''}
               </p>
               {table.icebreakerPrompt && (

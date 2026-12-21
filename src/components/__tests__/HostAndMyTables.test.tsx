@@ -189,7 +189,7 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
       status: 'Claimed',
       createdAt: '2026-12-21T00:15:00.000Z',
     });
-    window.localStorage.setItem('openseat_mvp_state_v2', JSON.stringify(seed));
+    window.localStorage.setItem('openseat_mvp_state_v3', JSON.stringify(seed));
 
     const user = userEvent.setup();
     render(

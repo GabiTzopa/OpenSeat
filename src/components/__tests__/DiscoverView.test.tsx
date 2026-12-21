@@ -58,7 +58,7 @@ describe('DiscoverView', () => {
   it('opens RequestSeatModal, blocks +1 when only 1 seat remains, and submits a seat request', async () => {
     // Set table-coffee to 1 open seat remaining while keeping +1 welcome true
     window.localStorage.setItem(
-      'openseat_mvp_state_v2',
+      'openseat_mvp_state_v3',
       JSON.stringify(
         await (async () => {
           const { createSeedSnapshot } = await import('../../data/seedData');
@@ -204,5 +204,98 @@ describe('DiscoverView', () => {
 
     fireEvent.pointerOut(cardWrapper);
     expect(cardWrapper.style.transform).toContain('translateX(0px)');
+  });
+
+  it('opens FilterDrawer, filters by intent and category, and clears empty-state filters', async () => {
+    const user = userEvent.setup();
+    render(
+      <OpenSeatProvider>
+        <DiscoverHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^Filters$/i }));
+    const drawer = screen.getByRole('dialog', {
+      name: /Preferences & Filters/i,
+    });
+
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Dating / 1-on-1' }),
+    );
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Games & Trivia' }),
+    );
+
+    const applyBtn = within(drawer).getByRole('button', {
+      name: /Show 0 Tables/i,
+    });
+    await user.click(applyBtn);
+
+    expect(
+      screen.getByText(/No Tables match those filters yet/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Clear filters/i }));
+    expect(screen.getByText('Bowling at 8 PM')).toBeInTheDocument();
+  });
+
+  it('falls back gracefully when geolocation is denied and computes distance from manual area', async () => {
+    const originalGeo = navigator.geolocation;
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          _success: PositionCallback,
+          error: PositionErrorCallback,
+        ) => {
+          error({ code: 1, message: 'Denied' } as GeolocationPositionError);
+        },
+      },
+    });
+
+    const user = userEvent.setup();
+    render(
+      <OpenSeatProvider>
+        <DiscoverHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: /Use my location to see nearest/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Location permission declined/i),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: /Pick neighborhood/i }),
+    );
+    await user.selectOptions(
+      screen.getByLabelText(/Choose neighborhood manually/i),
+      'Mission District',
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Showing distances near Mission District/i),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Same neighborhood/i)).toBeInTheDocument();
+
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: originalGeo,
+    });
   });
 });

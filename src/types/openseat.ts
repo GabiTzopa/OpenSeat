@@ -5,6 +5,62 @@ export type TableVibe =
   | 'Live & Local'
   | 'Active & Casual';
 
+export type TableIntent =
+  | 'Dating / 1-on-1'
+  | 'Friends & Group Hangouts'
+  | 'Either — Open to vibe';
+
+export type TableCategory =
+  | 'Coffee & Café'
+  | 'Active / Sports'
+  | 'Food & Drinks'
+  | 'Games & Trivia'
+  | 'Music & Events'
+  | 'Chill Walk';
+
+export type LocationStatus =
+  | 'idle'
+  | 'requesting'
+  | 'granted'
+  | 'denied'
+  | 'unavailable';
+
+export interface GeoCoords {
+  lat: number;
+  lng: number;
+}
+
+export interface UserLocationState {
+  status: LocationStatus;
+  coords: GeoCoords | null;
+  manualArea: string | null;
+  dismissedPrompt?: boolean;
+}
+
+export type FilterDistanceRadius = '2 km' | '5 km' | '10 km' | '25 km+' | 'Any';
+export type FilterIntent = 'All' | TableIntent;
+export type FilterGroupFormat =
+  | 'Any'
+  | '1-on-1'
+  | 'Small group (3–4)'
+  | 'Larger group (5+)'
+  | '+1 Welcome only';
+export type FilterTiming =
+  | 'Any time'
+  | 'Tonight'
+  | 'Tomorrow'
+  | 'This weekend';
+export type DiscoverSortBy = 'Nearest' | 'Soonest' | 'Most open seats';
+
+export interface DiscoverPreferences {
+  distanceRadius: FilterDistanceRadius;
+  intent: FilterIntent;
+  categories: TableCategory[];
+  groupFormat: FilterGroupFormat;
+  timing: FilterTiming;
+  sortBy: DiscoverSortBy;
+}
+
 export type SeatStatus = 'Pending' | 'Claimed' | 'Seated' | 'Declined';
 
 export type AttendanceOutcome = 'showed_up' | 'no_show';
@@ -58,6 +114,10 @@ export interface TableListing {
   id: string;
   title: string;
   vibe: TableVibe;
+  category: TableCategory;
+  intent: TableIntent;
+  lat: number;
+  lng: number;
   dateTimeLabel: string;
   startsAt: string;
   isTonight: boolean;
@@ -115,11 +175,17 @@ export interface OpenSeatSnapshot {
   messagesByTable: Record<string, ChatMessage[]>;
   nextRoundPicksByTable: Record<string, string[]>;
   mutualNextRoundByTable: Record<string, string[]>;
+  preferences: DiscoverPreferences;
+  location: UserLocationState;
 }
 
 export interface CreateTableInput {
   title: string;
   vibe: TableVibe;
+  category?: TableCategory;
+  intent?: TableIntent;
+  lat?: number;
+  lng?: number;
   dateTimeLabel: string;
   startsAt?: string;
   isTonight: boolean;
