@@ -1,6 +1,27 @@
-import { ArrowRight } from 'lucide-react';
+import { Armchair, ArrowRight, Compass, MessageCircle } from 'lucide-react';
 import { useOpenSeat } from '../context/OpenSeatContext';
 import { OpenSeatLogo } from './OpenSeatLogo';
+
+const HOW_IT_WORKS = [
+  {
+    step: '1',
+    title: 'Pick a Table',
+    description: 'Browse real plans happening nearby (coffee, bowling, trivia).',
+    icon: Compass,
+  },
+  {
+    step: '2',
+    title: 'Request a Seat',
+    description: 'Send a quick 1-line note (bring a +1 if allowed).',
+    icon: Armchair,
+  },
+  {
+    step: '3',
+    title: "You're In",
+    description: 'Host accepts, you get Seated, and chat opens to meet up.',
+    icon: MessageCircle,
+  },
+];
 
 export function LandingScreen() {
   const { enterApp } = useOpenSeat();
@@ -22,8 +43,12 @@ export function LandingScreen() {
           Meet your person at the table.
         </h1>
 
-        <p className="mt-5 max-w-lg text-lg font-medium text-charcoal-muted sm:text-xl">
+        <p className="mt-5 text-lg font-semibold text-charcoal sm:text-xl">
           Skip the interview. Pull up a chair.
+        </p>
+
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-charcoal-muted sm:text-base">
+          A casual hangout &amp; dating app where you join real local plans instead of swiping endlessly.
         </p>
 
         <div className="mt-10">
@@ -32,39 +57,35 @@ export function LandingScreen() {
             onClick={() => enterApp('discover')}
             className="inline-flex items-center gap-2.5 rounded-full bg-terracotta px-8 py-4 text-base font-bold text-white transition-all hover:bg-terracotta-dark active:scale-[0.98]"
           >
-            <span>Pull up a chair</span>
+            <span>Explore Open Seats</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Single calm floating preview card (desktop / tablet) */}
-        <div className="mt-16 hidden w-full max-w-md rounded-3xl border border-sand/80 bg-card/90 px-6 py-5 text-left backdrop-blur-xs md:block">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-base font-bold text-charcoal">
-              Bowling at 8 PM
-            </h2>
-            <span className="text-xs font-medium text-charcoal-muted">
-              Tonight · Mission District
-            </span>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border-t border-sand/60 pt-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="h-3 w-3 rounded-full bg-charcoal" />
-                <span className="h-3 w-3 rounded-full bg-charcoal" />
-                <span className="open-seat-glow h-3.5 w-3.5 rounded-full border-2 border-terracotta bg-card" />
-                <span className="open-seat-glow h-3.5 w-3.5 rounded-full border-2 border-terracotta bg-card" />
+        {/* Minimal Horizontal 3-Step How It Works Strip */}
+        <section
+          aria-label="How it works"
+          className="mt-16 w-full border-t border-sand/70 pt-10 text-left"
+        >
+          <p className="text-center text-xs font-semibold uppercase tracking-widest text-charcoal-muted">
+            How it works
+          </p>
+          <div className="mt-6 grid gap-8 sm:grid-cols-3 sm:gap-6">
+            {HOW_IT_WORKS.map(({ step, title, description, icon: Icon }) => (
+              <div key={step} className="space-y-2">
+                <div className="inline-flex items-center gap-2 text-terracotta-dark">
+                  <Icon className="h-4 w-4" />
+                  <span className="text-xs font-bold uppercase tracking-wider">
+                    {step}. {title}
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-charcoal-muted">
+                  {description}
+                </p>
               </div>
-              <span className="text-xs font-semibold text-charcoal-muted">
-                2 open seats
-              </span>
-            </div>
-            <span className="text-xs font-medium text-terracotta-dark">
-              +1 welcome
-            </span>
+            ))}
           </div>
-        </div>
+        </section>
       </main>
 
       <footer className="relative mx-auto w-full max-w-4xl border-t border-sand/70 px-6 py-6 text-center text-xs text-charcoal-muted sm:px-10">

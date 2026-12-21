@@ -11,7 +11,8 @@ function StatusIndicator({ status }: { status: SeatStatus }) {
     return (
       <span className="inline-flex items-center gap-2 text-xs font-bold text-sage">
         <span className="h-2 w-2 rounded-full bg-sage" />
-        Seated · You&apos;re in
+        <span>Seated · You&apos;re in</span>
+        <span className="font-normal text-charcoal-muted">(chat unlocked)</span>
       </span>
     );
   }
@@ -19,7 +20,10 @@ function StatusIndicator({ status }: { status: SeatStatus }) {
     return (
       <span className="inline-flex items-center gap-2 text-xs font-bold text-terracotta-dark">
         <span className="h-2 w-2 rounded-full bg-terracotta" />
-        Claimed
+        <span>Claimed</span>
+        <span className="font-normal text-charcoal-muted">
+          (seat held / accepted)
+        </span>
       </span>
     );
   }
@@ -27,14 +31,17 @@ function StatusIndicator({ status }: { status: SeatStatus }) {
     return (
       <span className="inline-flex items-center gap-2 text-xs font-semibold text-amber-warm">
         <span className="h-2 w-2 rounded-full bg-amber-warm" />
-        Pending
+        <span>Pending</span>
+        <span className="font-normal text-charcoal-muted">
+          (waiting for host)
+        </span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-2 text-xs font-medium text-charcoal-muted">
       <span className="h-2 w-2 rounded-full bg-sand" />
-      Declined
+      <span>Declined</span>
     </span>
   );
 }
@@ -89,37 +96,45 @@ export function MyTablesView() {
       </div>
 
       {/* Attending | Hosting Clean Tab Toggle */}
-      <div
-        role="tablist"
-        aria-label="My Tables sections"
-        className="flex items-center gap-6 border-b border-sand/70"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'attending'}
-          onClick={() => setSubTab('attending')}
-          className={`border-b-2 pb-3 text-sm font-semibold transition-colors ${
-            subTab === 'attending'
-              ? 'border-terracotta text-charcoal'
-              : 'border-transparent text-charcoal-muted hover:text-charcoal'
-          }`}
+      <div className="space-y-3">
+        <div
+          role="tablist"
+          aria-label="My Tables sections"
+          className="flex items-center gap-6 border-b border-sand/70"
         >
-          Attending ({myRequests.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'hosting'}
-          onClick={() => setSubTab('hosting')}
-          className={`border-b-2 pb-3 text-sm font-semibold transition-colors ${
-            subTab === 'hosting'
-              ? 'border-terracotta text-charcoal'
-              : 'border-transparent text-charcoal-muted hover:text-charcoal'
-          }`}
-        >
-          Hosting ({hostedTables.length})
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'attending'}
+            onClick={() => setSubTab('attending')}
+            className={`border-b-2 pb-3 text-sm font-semibold transition-colors ${
+              subTab === 'attending'
+                ? 'border-terracotta text-charcoal'
+                : 'border-transparent text-charcoal-muted hover:text-charcoal'
+            }`}
+          >
+            Attending ({myRequests.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'hosting'}
+            onClick={() => setSubTab('hosting')}
+            className={`border-b-2 pb-3 text-sm font-semibold transition-colors ${
+              subTab === 'hosting'
+                ? 'border-terracotta text-charcoal'
+                : 'border-transparent text-charcoal-muted hover:text-charcoal'
+            }`}
+          >
+            Hosting ({hostedTables.length})
+          </button>
+        </div>
+
+        <p className="text-xs text-charcoal-muted">
+          {subTab === 'attending'
+            ? 'Tables you asked to join'
+            : 'Plans you posted — accept requests to seat people'}
+        </p>
       </div>
 
       {/* Attending Tab */}

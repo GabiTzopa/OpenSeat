@@ -96,10 +96,15 @@ export function DiscoverView() {
   return (
     <div className="space-y-8">
       {/* Minimal Header */}
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-charcoal sm:text-3xl">
-          Open Seats
-        </h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-charcoal sm:text-3xl">
+            Open Seats
+          </h1>
+          <p className="mt-1 text-sm text-charcoal-muted">
+            Real plans nearby. Request a seat to join.
+          </p>
+        </div>
 
         {/* Understated Deck | List Toggle */}
         <div

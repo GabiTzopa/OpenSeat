@@ -81,7 +81,7 @@ export function CreateTableView() {
           Open a Table
         </h1>
         <p className="mt-1.5 text-sm text-charcoal-muted">
-          Post a real plan with 1–4 open seats. Folks request a spot or bring a +1.
+          Post a plan you&apos;re already doing and leave 1–4 open seats for someone to join.
         </p>
       </div>
 

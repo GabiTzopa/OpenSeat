@@ -9,7 +9,7 @@ const NAV_ITEMS: Array<{
   icon: typeof Compass;
 }> = [
   { id: 'discover', label: 'Discover', icon: Compass },
-  { id: 'host', label: 'Host (+)', icon: PlusCircle },
+  { id: 'host', label: 'Host', icon: PlusCircle },
   { id: 'tables', label: 'My Tables', icon: Armchair },
   { id: 'profile', label: 'Profile', icon: User },
 ];

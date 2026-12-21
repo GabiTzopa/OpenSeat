@@ -31,10 +31,17 @@ describe('LandingScreen and ProfileView', () => {
       screen.getByText('Skip the interview. Pull up a chair.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Pull up a chair/i }),
+      screen.getByText(
+        /A casual hangout & dating app where you join real local plans instead of swiping endlessly\./i,
+      ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Pick a Table/i)).toBeInTheDocument();
+    expect(screen.getByText(/Request a Seat/i)).toBeInTheDocument();
+    expect(screen.getByText(/You're In/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Pull up a chair/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Explore Open Seats/i }),
+    );
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Your name/i)).toHaveValue('Jordan Alvarez');

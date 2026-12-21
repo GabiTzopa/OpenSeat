@@ -6,6 +6,7 @@ export function SeatCircles({ table }: { table: TableListing }) {
     0,
   );
   const openCount = Math.max(0, table.openSeatsRemaining);
+  const totalCount = filledParticipants + openCount;
 
   return (
     <div className="flex items-center gap-3">
@@ -29,7 +30,7 @@ export function SeatCircles({ table }: { table: TableListing }) {
         ))}
       </div>
       <span className="text-sm font-semibold text-charcoal">
-        {openCount} open {openCount === 1 ? 'seat' : 'seats'}
+        {openCount} of {totalCount} {totalCount === 1 ? 'seat' : 'seats'} open
       </span>
     </div>
   );
