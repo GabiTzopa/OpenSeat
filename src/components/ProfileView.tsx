@@ -18,6 +18,7 @@ export function ProfileView() {
     profile?.plusOneDefault?.relation ?? 'Friend',
   );
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!profile) return;
@@ -34,6 +35,7 @@ export function ProfileView() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     setSaving(true);
     try {
       const parsedAge = Math.min(99, Math.max(18, Number(age) || 28));
@@ -50,8 +52,23 @@ export function ProfileView() {
               }
             : null,
       });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not save profile.',
+      );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setError(null);
+    try {
+      await resetDemo();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not reset demo data.',
+      );
     }
   };
 
@@ -232,10 +249,19 @@ export function ProfileView() {
           )}
         </div>
 
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-terracotta-soft px-3.5 py-2 text-xs font-semibold text-terracotta-dark"
+          >
+            {error}
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <button
             type="button"
-            onClick={() => void resetDemo()}
+            onClick={() => void handleReset()}
             className="inline-flex items-center gap-2 rounded-xl border border-sand bg-cream px-4 py-2.5 text-sm font-semibold text-charcoal-muted transition-colors hover:bg-paper hover:text-charcoal"
           >
             <RotateCcw className="h-4 w-4" />

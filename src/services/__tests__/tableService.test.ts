@@ -1,13 +1,26 @@
 import { MockTableService } from '../tableService';
 
 describe('MockTableService', () => {
-  it('recovers cleanly to seed data when localStorage contains malformed JSON', async () => {
+  it('recovers cleanly to seed data when localStorage contains malformed JSON or null messagesByTable', async () => {
     window.localStorage.setItem('openseat_mvp_state_v1', '{broken-json');
     const service = new MockTableService();
     const snapshot = await service.getSnapshot();
 
     expect(snapshot.profile.name).toBe('Jordan Alvarez');
     expect(snapshot.tables.length).toBeGreaterThanOrEqual(6);
+
+    window.localStorage.setItem(
+      'openseat_mvp_state_v1',
+      JSON.stringify({
+        profile: true,
+        tables: [],
+        requests: [],
+        messagesByTable: null,
+      }),
+    );
+    const recovered = await service.getSnapshot();
+    expect(recovered.profile.id).toBe('user-me');
+    expect(recovered.messagesByTable['table-seated-1']?.length).toBeGreaterThan(0);
   });
 
   it('createTable prepends a new table owned by the current profile and initializes welcome chat', async () => {

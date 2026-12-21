@@ -291,7 +291,7 @@ export function createSeedSnapshot(): OpenSeatSnapshot {
         isTonight: false,
         neighborhood: 'Inner Sunset',
         venueHint: 'Kingdom of Dumpling',
-        openSeatsTotal: 3,
+        openSeatsTotal: 2,
         openSeatsRemaining: 1,
         isGroupFirst: true,
         plusOneWelcome: true,

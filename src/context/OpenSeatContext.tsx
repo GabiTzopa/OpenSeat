@@ -100,10 +100,19 @@ export function OpenSeatProvider({
   );
 
   const refresh = useCallback(async () => {
-    const data = await serviceRef.current.getSnapshot();
-    setSnapshot(data);
-    setLoading(false);
-  }, []);
+    try {
+      const data = await serviceRef.current.getSnapshot();
+      setSnapshot(data);
+    } catch (err) {
+      pushToast({
+        title: 'Could not load tables',
+        subtitle: err instanceof Error ? err.message : 'Please try refreshing.',
+        tone: 'neutral',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [pushToast]);
 
   useEffect(() => {
     void refresh();
@@ -265,7 +274,9 @@ export function OpenSeatProvider({
         .map((t) => t.id),
     );
     return snapshot.requests.filter(
-      (r) => myHostedIds.has(r.tableId) && r.status === 'Pending',
+      (r) =>
+        myHostedIds.has(r.tableId) &&
+        (r.status === 'Pending' || r.status === 'Claimed'),
     ).length;
   }, [snapshot]);
 

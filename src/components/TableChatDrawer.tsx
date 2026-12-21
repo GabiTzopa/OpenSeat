@@ -7,6 +7,7 @@ export function TableChatDrawer() {
     useOpenSeat();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   if (!activeChatTableId || !snapshot) return null;
 
@@ -21,10 +22,15 @@ export function TableChatDrawer() {
     const trimmed = draft.trim();
     if (!trimmed || sending) return;
 
+    setChatError(null);
     setSending(true);
     try {
       await sendMessage(table.id, trimmed);
       setDraft('');
+    } catch (err) {
+      setChatError(
+        err instanceof Error ? err.message : 'Could not send message.',
+      );
     } finally {
       setSending(false);
     }
@@ -148,6 +154,14 @@ export function TableChatDrawer() {
         </div>
 
         {/* Composer */}
+        {chatError && (
+          <p
+            role="alert"
+            className="border-t border-sand bg-terracotta-soft px-4 py-2 text-xs font-semibold text-terracotta-dark"
+          >
+            {chatError}
+          </p>
+        )}
         <form
           onSubmit={handleSend}
           className="flex items-center gap-2 border-t border-sand bg-card px-4 py-3"

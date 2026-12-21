@@ -40,16 +40,33 @@ export function DiscoverView() {
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest('button, input, textarea, a')) return;
+    if (!Number.isFinite(e.clientX)) return;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic events in tests without active pointerId
+    }
     dragStartX.current = e.clientX;
     setIsDragging(true);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!isDragging || dragStartX.current === null) return;
+    if (!isDragging || dragStartX.current === null || !Number.isFinite(e.clientX)) {
+      return;
+    }
     setDragOffset(e.clientX - dragStartX.current);
   };
 
-  const handlePointerEnd = () => {
+  const handlePointerEnd = (e?: PointerEvent<HTMLDivElement>) => {
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+        }
+      } catch {
+        // Ignore synthetic events
+      }
+    }
     if (!isDragging || !topCard) {
       dragStartX.current = null;
       setIsDragging(false);
@@ -205,6 +222,7 @@ export function DiscoverView() {
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerEnd}
+              onPointerLeave={handlePointerEnd}
               onPointerCancel={handlePointerEnd}
               style={{
                 transform: `translateX(${dragOffset}px) rotate(${dragOffset * 0.03}deg)`,

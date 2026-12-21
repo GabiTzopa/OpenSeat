@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { OpenSeatProvider, useOpenSeat } from '../../context/OpenSeatContext';
 import { DiscoverView } from '../DiscoverView';
@@ -145,5 +145,35 @@ describe('DiscoverView', () => {
       within(hostedCard!).getByRole('button', { name: /Manage in My Tables/i }),
     );
     expect(screen.getByTestId('current-tab').textContent).toBe('tables');
+  });
+
+  it('resets Deck swipe drag offset when pointer leaves the card without pointerUp', async () => {
+    render(
+      <OpenSeatProvider>
+        <DiscoverHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    const cardWrapper = screen
+      .getByText('Bowling at 8 PM')
+      .closest('div[style]') as HTMLElement;
+    expect(cardWrapper).not.toBeNull();
+
+    fireEvent(
+      cardWrapper,
+      new MouseEvent('pointerdown', { bubbles: true, clientX: 200 }),
+    );
+    fireEvent(
+      cardWrapper,
+      new MouseEvent('pointermove', { bubbles: true, clientX: 260 }),
+    );
+    expect(cardWrapper.style.transform).toContain('translateX(60px)');
+
+    fireEvent.pointerOut(cardWrapper);
+    expect(cardWrapper.style.transform).toContain('translateX(0px)');
   });
 });

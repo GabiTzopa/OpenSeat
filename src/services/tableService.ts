@@ -48,7 +48,12 @@ export class MockTableService implements TableService {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createSeedSnapshot();
     }
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    let raw: string | null = null;
+    try {
+      raw = window.localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return createSeedSnapshot();
+    }
     if (!raw) {
       const seed = createSeedSnapshot();
       this.writeState(seed);
@@ -59,10 +64,16 @@ export class MockTableService implements TableService {
       if (
         !parsed ||
         typeof parsed !== 'object' ||
+        Array.isArray(parsed) ||
         !parsed.profile ||
+        typeof parsed.profile !== 'object' ||
+        Array.isArray(parsed.profile) ||
+        typeof parsed.profile.id !== 'string' ||
         !Array.isArray(parsed.tables) ||
         !Array.isArray(parsed.requests) ||
-        typeof parsed.messagesByTable !== 'object'
+        !parsed.messagesByTable ||
+        typeof parsed.messagesByTable !== 'object' ||
+        Array.isArray(parsed.messagesByTable)
       ) {
         throw new Error('Invalid stored OpenSeat snapshot');
       }
@@ -76,7 +87,11 @@ export class MockTableService implements TableService {
 
   private writeState(snapshot: OpenSeatSnapshot): void {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      } catch {
+        // Ignore storage quota or private-mode errors in mock adapter
+      }
     }
   }
 

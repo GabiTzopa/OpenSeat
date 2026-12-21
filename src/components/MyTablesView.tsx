@@ -55,6 +55,17 @@ export function MyTablesView() {
 
   const currentUserId = snapshot.profile.id;
 
+  const handleDecision = async (
+    requestId: string,
+    decision: 'Seated' | 'Declined',
+  ) => {
+    try {
+      await respondToRequest(requestId, decision);
+    } catch {
+      // Keep UI responsive; service validation errors are non-fatal here
+    }
+  };
+
   const hostedTables = snapshot.tables.filter(
     (t) => t.host.id === currentUserId,
   );
@@ -192,17 +203,14 @@ export function MyTablesView() {
         ) : (
           <div className="space-y-5">
             {hostedTables.map((table) => {
-              const incomingPending = snapshot.requests.filter(
+              const incomingActionable = snapshot.requests.filter(
                 (r) =>
                   r.tableId === table.id &&
                   r.requesterId !== currentUserId &&
-                  r.status === 'Pending',
+                  (r.status === 'Pending' || r.status === 'Claimed'),
               );
-              const seatedGuests = snapshot.requests.filter(
-                (r) =>
-                  r.tableId === table.id &&
-                  r.requesterId !== currentUserId &&
-                  r.status === 'Seated',
+              const seatedGuests = table.participants.filter(
+                (p) => p.role === 'guest',
               );
 
               return (
@@ -253,10 +261,8 @@ export function MyTablesView() {
                           key={guest.id}
                           className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-2.5 py-1 text-xs font-bold text-sage"
                         >
-                          {guest.requesterName}
-                          {guest.bringingPlusOne
-                            ? ` + ${guest.bringingPlusOne}`
-                            : ''}
+                          {guest.name}
+                          {guest.plusOne ? ` + ${guest.plusOne}` : ''}
                         </span>
                       ))}
                     </div>
@@ -265,16 +271,17 @@ export function MyTablesView() {
                   {/* Incoming Requests */}
                   <div className="mt-5 space-y-3 border-t border-sand-soft pt-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-charcoal-muted">
-                      Incoming seat requests ({incomingPending.length})
+                      Incoming seat requests ({incomingActionable.length})
                     </p>
 
-                    {incomingPending.length === 0 ? (
+                    {incomingActionable.length === 0 ? (
                       <p className="text-xs text-charcoal-muted">
                         No pending requests right now.
                       </p>
                     ) : (
-                      incomingPending.map((req) => {
+                      incomingActionable.map((req) => {
                         const notEnoughSeats =
+                          req.status !== 'Claimed' &&
                           table.openSeatsRemaining < req.seatsRequested;
 
                         return (
@@ -295,6 +302,11 @@ export function MyTablesView() {
                                   <p className="text-sm font-bold text-charcoal">
                                     {req.requesterName}, {req.requesterAge}
                                   </p>
+                                  {req.status === 'Claimed' && (
+                                    <span className="rounded-full bg-terracotta-soft px-2 py-0.5 text-[11px] font-bold text-terracotta-dark">
+                                      Claimed
+                                    </span>
+                                  )}
                                   {req.bringingPlusOne && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-terracotta-soft px-2 py-0.5 text-[11px] font-bold text-terracotta-dark">
                                       <UserPlus className="h-3 w-3" />
@@ -317,7 +329,7 @@ export function MyTablesView() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  void respondToRequest(req.id, 'Declined')
+                                  void handleDecision(req.id, 'Declined')
                                 }
                                 className="inline-flex items-center gap-1 rounded-xl border border-sand bg-card px-3 py-2 text-xs font-semibold text-charcoal-muted transition-colors hover:bg-paper hover:text-charcoal"
                               >
@@ -328,13 +340,17 @@ export function MyTablesView() {
                                 type="button"
                                 disabled={notEnoughSeats}
                                 onClick={() =>
-                                  void respondToRequest(req.id, 'Seated')
+                                  void handleDecision(req.id, 'Seated')
                                 }
                                 className="inline-flex items-center gap-1 rounded-xl bg-sage px-3.5 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 <span>
-                                  {notEnoughSeats ? 'Not enough seats' : 'Accept'}
+                                  {notEnoughSeats
+                                    ? 'Not enough seats'
+                                    : req.status === 'Claimed'
+                                      ? 'Confirm Seated'
+                                      : 'Accept'}
                                 </span>
                               </button>
                             </div>

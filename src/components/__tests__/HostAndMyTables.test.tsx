@@ -135,4 +135,94 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
       screen.queryByText('Thursday trivia at The Attic'),
     ).not.toBeInTheDocument();
   });
+
+  it('shows seeded participant Chloe Kim in Seated pills and lets host confirm incoming Claimed requests', async () => {
+    // Seed an incoming Claimed request on table-host-1
+    const { createSeedSnapshot } = await import('../../data/seedData');
+    const seed = createSeedSnapshot();
+    seed.requests.push({
+      id: 'req-claimed-guest',
+      tableId: 'table-host-1',
+      requesterId: 'user-elise',
+      requesterName: 'Elise Navarro',
+      requesterAge: 28,
+      requesterVibe: 'Pub quiz music round ringer.',
+      avatarInitials: 'EN',
+      avatarColor: '#9B6A24',
+      note: 'Claimed a spot!',
+      bringingPlusOne: null,
+      seatsRequested: 1,
+      status: 'Claimed',
+      createdAt: '2026-12-21T00:15:00.000Z',
+    });
+    window.localStorage.setItem('openseat_mvp_state_v1', JSON.stringify(seed));
+
+    const user = userEvent.setup();
+    render(
+      <OpenSeatProvider>
+        <AppTestHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('Nav Tables'));
+
+    // Chloe Kim appears in Seated pills
+    expect(screen.getByText('Chloe Kim')).toBeInTheDocument();
+
+    // Incoming Claimed request from Elise appears with Confirm Seated button
+    const eliseCard = screen
+      .getByText(/Elise Navarro/i)
+      .closest('div[data-request-card]') as HTMLElement;
+    expect(eliseCard).not.toBeNull();
+    expect(within(eliseCard).getByText('Claimed')).toBeInTheDocument();
+    await user.click(
+      within(eliseCard).getByRole('button', { name: /Confirm Seated/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/You're in!/i)).toBeInTheDocument();
+    });
+  });
+
+  it('surfaces inline error in TableChatDrawer if sendMessage rejects instead of throwing unhandled rejection', async () => {
+    const user = userEvent.setup();
+    const { MockTableService } = await import('../../services/tableService');
+    const failingService = new MockTableService();
+    failingService.sendMessage = async () => {
+      throw new Error('Network unavailable');
+    };
+
+    render(
+      <OpenSeatProvider service={failingService}>
+        <AppTestHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('Nav Tables'));
+    const seatedCard = screen
+      .getByText('Sunset dumplings & oolong tea')
+      .closest('article');
+    await user.click(seatedCard!);
+
+    const chatDialog = screen.getByRole('dialog');
+    await user.type(
+      within(chatDialog).getByPlaceholderText(/Message the table/i),
+      'Test message',
+    );
+    await user.click(within(chatDialog).getByRole('button', { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(
+        within(chatDialog).getByText(/Network unavailable/i),
+      ).toBeInTheDocument();
+    });
+  });
 });
