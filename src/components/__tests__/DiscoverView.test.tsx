@@ -274,8 +274,8 @@ describe('DiscoverView', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Location permission declined/i),
-      ).toBeInTheDocument();
+        screen.getAllByText(/Location permission declined/i).length,
+      ).toBeGreaterThan(0);
     });
 
     await user.click(
@@ -297,5 +297,74 @@ describe('DiscoverView', () => {
       configurable: true,
       value: originalGeo,
     });
+  });
+
+  it('populates real nearby Overpass Tables and re-sorts nearest-first when GPS succeeds outside seed area', async () => {
+    const originalGeo = navigator.geolocation;
+    const originalFetch = globalThis.fetch;
+
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => {
+          success({
+            coords: {
+              latitude: 52.52,
+              longitude: 13.405,
+            },
+          } as GeolocationPosition);
+        },
+      },
+    });
+
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          elements: [
+            {
+              id: 901,
+              lat: 52.5205,
+              lon: 13.406,
+              tags: {
+                name: 'Café Kraft',
+                amenity: 'cafe',
+                'addr:suburb': 'Mitte',
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )) as typeof fetch;
+
+    const user = userEvent.setup();
+    render(
+      <OpenSeatProvider>
+        <DiscoverHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: /Use my location to see nearest/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Coffee & catch-up at Café Kraft'),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Sort: Nearest/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/© OpenStreetMap contributors/i),
+    ).toBeInTheDocument();
+
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: originalGeo,
+    });
+    globalThis.fetch = originalFetch;
   });
 });

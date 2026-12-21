@@ -89,7 +89,7 @@ export function LandingScreen() {
       </main>
 
       <footer className="relative mx-auto w-full max-w-4xl border-t border-sand/70 px-6 py-6 text-center text-xs text-charcoal-muted sm:px-10">
-        Warm tables · Group-first · +1 friendly
+        Warm tables · Group-first · +1 friendly · Venues © OpenStreetMap contributors
       </footer>
     </div>
   );

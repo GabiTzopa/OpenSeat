@@ -9,6 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  fetchNearbyVenues,
+  generateLocalTablesFromVenues,
+  isFarFromSeedArea,
   requestBrowserLocation,
   resolveUserCoords,
 } from '../services/locationService';
@@ -18,6 +21,7 @@ import type {
   CreateTableInput,
   DiscoverPreferences,
   GeoCoords,
+  NearbyVenue,
   OpenSeatSnapshot,
   RequestSeatInput,
   TableListing,
@@ -56,6 +60,8 @@ interface OpenSeatContextValue {
   activePreferenceCount: number;
   location: UserLocationState;
   userCoords: GeoCoords | null;
+  nearbyVenues: NearbyVenue[];
+  loadingVenues: boolean;
   pendingIncomingCount: number;
   enterApp: (initialTab?: NavTab) => void;
   setActiveTab: (tab: NavTab) => void;
@@ -99,6 +105,7 @@ const DEFAULT_LOCATION: UserLocationState = {
   coords: null,
   manualArea: null,
   dismissedPrompt: false,
+  errorMessage: null,
 };
 
 export function OpenSeatProvider({
@@ -122,6 +129,8 @@ export function OpenSeatProvider({
     null,
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [nearbyVenues, setNearbyVenues] = useState<NearbyVenue[]>([]);
+  const [loadingVenues, setLoadingVenues] = useState(false);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -138,10 +147,31 @@ export function OpenSeatProvider({
     [],
   );
 
+  const hydrateNearbyVenues = useCallback(async (coords: GeoCoords) => {
+    setLoadingVenues(true);
+    try {
+      const venues = await fetchNearbyVenues(coords.lat, coords.lng, 5000);
+      setNearbyVenues(venues);
+      if (venues.length > 0 && isFarFromSeedArea(coords)) {
+        const localTables = generateLocalTablesFromVenues(venues);
+        const synced = await serviceRef.current.syncLocalTables(localTables);
+        setSnapshot(synced);
+      }
+      return venues;
+    } catch {
+      return [];
+    } finally {
+      setLoadingVenues(false);
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       const data = await serviceRef.current.getSnapshot();
       setSnapshot(data);
+      if (data.location.status === 'granted' && data.location.coords) {
+        void hydrateNearbyVenues(data.location.coords);
+      }
     } catch (err) {
       pushToast({
         title: 'Could not load tables',
@@ -151,7 +181,7 @@ export function OpenSeatProvider({
     } finally {
       setLoading(false);
     }
-  }, [pushToast]);
+  }, [hydrateNearbyVenues, pushToast]);
 
   useEffect(() => {
     void refresh();
@@ -283,7 +313,11 @@ export function OpenSeatProvider({
       prev
         ? {
             ...prev,
-            location: { ...prev.location, status: 'requesting' },
+            location: {
+              ...prev.location,
+              status: 'requesting',
+              errorMessage: null,
+            },
           }
         : prev,
     );
@@ -297,14 +331,25 @@ export function OpenSeatProvider({
           ? null
           : (snapshot?.location.manualArea ?? null),
       dismissedPrompt: result.status === 'granted',
+      errorMessage: result.errorMessage ?? null,
     };
     const saved = await serviceRef.current.updateLocation(nextLoc);
     setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
 
-    if (result.status === 'granted') {
+    if (result.status === 'granted' && result.coords) {
+      const sortedPrefs = await serviceRef.current.updatePreferences({
+        sortBy: 'Nearest',
+      });
+      setSnapshot((prev) =>
+        prev ? { ...prev, preferences: sortedPrefs } : prev,
+      );
+      const venues = await hydrateNearbyVenues(result.coords);
       pushToast({
         title: 'Location enabled',
-        subtitle: 'Showing approximate distance to nearby Tables.',
+        subtitle:
+          venues.length > 0
+            ? `Sorted nearest-first with ${venues.length} local spots from OpenStreetMap.`
+            : 'Sorted nearest-first with approximate distances.',
         tone: 'seated',
       });
     } else {
@@ -312,12 +357,16 @@ export function OpenSeatProvider({
         title:
           result.status === 'denied'
             ? 'Location permission declined'
-            : 'Location unavailable',
-        subtitle: 'Pick a rough neighborhood instead—no exact coordinates needed.',
+            : result.status === 'error'
+              ? 'Location timed out'
+              : 'Location unavailable',
+        subtitle:
+          result.errorMessage ??
+          'Pick a rough neighborhood instead—no exact coordinates needed.',
         tone: 'neutral',
       });
     }
-  }, [pushToast, snapshot?.location.manualArea]);
+  }, [hydrateNearbyVenues, pushToast, snapshot?.location.manualArea]);
 
   const setManualArea = useCallback(
     async (area: string | null) => {
@@ -326,6 +375,7 @@ export function OpenSeatProvider({
         coords: null,
         manualArea: area,
         dismissedPrompt: true,
+        errorMessage: null,
       };
       const saved = await serviceRef.current.updateLocation(nextLoc);
       setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
@@ -344,6 +394,7 @@ export function OpenSeatProvider({
     const saved = await serviceRef.current.updateLocation({
       ...DEFAULT_LOCATION,
     });
+    setNearbyVenues([]);
     setSnapshot((prev) => (prev ? { ...prev, location: saved } : prev));
   }, []);
 
@@ -401,6 +452,7 @@ export function OpenSeatProvider({
     setSnapshot(seed);
     setSkippedTableIds([]);
     setActiveChatTableId(null);
+    setNearbyVenues([]);
     setDiscoverFilter('All');
     pushToast({
       title: 'Demo tables refreshed',
@@ -476,6 +528,8 @@ export function OpenSeatProvider({
       activePreferenceCount,
       location,
       userCoords,
+      nearbyVenues,
+      loadingVenues,
       pendingIncomingCount,
       enterApp,
       setActiveTab,
@@ -516,8 +570,10 @@ export function OpenSeatProvider({
       enterApp,
       hasEnteredApp,
       loading,
+      loadingVenues,
       location,
       markAttendance,
+      nearbyVenues,
       openTableChat,
       pendingIncomingCount,
       preferences,

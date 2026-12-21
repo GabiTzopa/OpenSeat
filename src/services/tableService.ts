@@ -34,6 +34,7 @@ export interface TableService {
     patch: Partial<DiscoverPreferences>,
   ): Promise<DiscoverPreferences>;
   updateLocation(next: UserLocationState): Promise<UserLocationState>;
+  syncLocalTables(localTables: TableListing[]): Promise<OpenSeatSnapshot>;
   markAttendance(
     tableId: string,
     guestId: string,
@@ -481,6 +482,27 @@ export class MockTableService implements TableService {
     state.location = { ...next };
     this.writeState(state);
     return structuredClone(state.location);
+  }
+
+  async syncLocalTables(
+    localTables: TableListing[],
+  ): Promise<OpenSeatSnapshot> {
+    const state = this.readState();
+    const activeLocalIds = new Set(
+      state.requests
+        .filter((r) => r.status !== 'Declined')
+        .map((r) => r.tableId),
+    );
+
+    const preserved = state.tables.filter(
+      (t) => !t.isGeneratedLocal || activeLocalIds.has(t.id),
+    );
+    const preservedIds = new Set(preserved.map((t) => t.id));
+    const freshLocal = localTables.filter((t) => !preservedIds.has(t.id));
+
+    state.tables = [...freshLocal, ...preserved];
+    this.writeState(state);
+    return structuredClone(state);
   }
 
   async markAttendance(

@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useOpenSeat } from '../context/OpenSeatContext';
-import type { TableCategory, TableIntent, TableVibe } from '../types/openseat';
+import type {
+  GeoCoords,
+  TableCategory,
+  TableIntent,
+  TableVibe,
+} from '../types/openseat';
 
 const CATEGORY_TO_VIBE: Record<TableCategory, TableVibe> = {
   'Coffee & Café': 'Coffee & Walk',
@@ -36,7 +41,7 @@ const ICEBREAKER_PRESETS = [
 ] as const;
 
 export function CreateTableView() {
-  const { snapshot, createTable, setActiveTab } = useOpenSeat();
+  const { snapshot, nearbyVenues, createTable, setActiveTab } = useOpenSeat();
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<TableCategory>('Games & Trivia');
@@ -47,6 +52,8 @@ export function CreateTableView() {
     snapshot?.profile.neighborhood ?? 'Mission District',
   );
   const [venueHint, setVenueHint] = useState('');
+  const [selectedVenueCoords, setSelectedVenueCoords] =
+    useState<GeoCoords | null>(null);
   const [icebreakerPrompt, setIcebreakerPrompt] = useState<string>(
     ICEBREAKER_PRESETS[0],
   );
@@ -81,6 +88,8 @@ export function CreateTableView() {
         vibe: CATEGORY_TO_VIBE[category],
         category,
         intent,
+        lat: selectedVenueCoords?.lat,
+        lng: selectedVenueCoords?.lng,
         dateTimeLabel: `${dayPreset} · ${timeText.trim() || '8:00 PM'}`,
         isTonight: dayPreset === 'Tonight',
         neighborhood: neighborhood.trim(),
@@ -270,10 +279,48 @@ export function CreateTableView() {
               id="table-venue"
               type="text"
               value={venueHint}
-              onChange={(e) => setVenueHint(e.target.value)}
+              onChange={(e) => {
+                setVenueHint(e.target.value);
+                setSelectedVenueCoords(null);
+              }}
               placeholder="Corner booth near the patio"
               className="mt-2 w-full border-0 border-b border-sand bg-transparent pb-2.5 text-sm font-medium text-charcoal placeholder:text-charcoal-muted/55 focus:border-terracotta focus:outline-none"
             />
+            {nearbyVenues.length > 0 && (
+              <div className="mt-3 space-y-2">
+                <p className="text-[11px] text-charcoal-muted">
+                  Nearby spots (© OpenStreetMap contributors):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {nearbyVenues.slice(0, 6).map((venue) => {
+                    const active = venueHint === venue.name;
+                    return (
+                      <button
+                        key={venue.id}
+                        type="button"
+                        onClick={() => {
+                          setVenueHint(venue.name);
+                          setSelectedVenueCoords({
+                            lat: venue.lat,
+                            lng: venue.lng,
+                          });
+                          if (venue.area) {
+                            setNeighborhood(venue.area);
+                          }
+                        }}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-terracotta-soft font-semibold text-terracotta-dark'
+                            : 'bg-paper text-charcoal-muted hover:text-charcoal'
+                        }`}
+                      >
+                        {venue.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

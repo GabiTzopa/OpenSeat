@@ -23,11 +23,22 @@ export type LocationStatus =
   | 'requesting'
   | 'granted'
   | 'denied'
-  | 'unavailable';
+  | 'unavailable'
+  | 'error';
 
 export interface GeoCoords {
   lat: number;
   lng: number;
+  updatedAt?: string;
+}
+
+export interface NearbyVenue {
+  id: string;
+  name: string;
+  kind: 'cafe' | 'bar' | 'pub' | 'bowling_alley' | 'park';
+  lat: number;
+  lng: number;
+  area?: string;
 }
 
 export interface UserLocationState {
@@ -35,6 +46,7 @@ export interface UserLocationState {
   coords: GeoCoords | null;
   manualArea: string | null;
   dismissedPrompt?: boolean;
+  errorMessage?: string | null;
 }
 
 export type FilterDistanceRadius = '2 km' | '5 km' | '10 km' | '25 km+' | 'Any';
@@ -132,6 +144,7 @@ export interface TableListing {
   plusOneWelcome: boolean;
   instantClaim?: boolean;
   isPrivateOneOnOne?: boolean;
+  isGeneratedLocal?: boolean;
   attendanceByGuest?: Record<string, AttendanceOutcome>;
   host: TableHost;
   participants: TableParticipant[];

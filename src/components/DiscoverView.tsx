@@ -35,6 +35,8 @@ export function DiscoverView() {
     activePreferenceCount,
     location,
     userCoords,
+    nearbyVenues,
+    loadingVenues,
     skippedTableIds,
     setDiscoverFilter,
     setDiscoverMode,
@@ -51,6 +53,7 @@ export function DiscoverView() {
   const [selectedTable, setSelectedTable] = useState<TableListing | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAreaPicker, setShowAreaPicker] = useState(false);
+  const [customArea, setCustomArea] = useState('');
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartX = useRef<number | null>(null);
@@ -199,26 +202,54 @@ export function DiscoverView() {
                 Pick neighborhood
               </button>
             ) : (
-              <select
-                aria-label="Choose neighborhood manually"
-                defaultValue=""
-                onChange={(e) => {
-                  if (e.target.value) {
-                    void setManualArea(e.target.value);
-                    setShowAreaPicker(false);
-                  }
-                }}
-                className="rounded-full border border-sand bg-cream px-2.5 py-1 text-xs font-medium text-charcoal focus:border-terracotta focus:outline-none"
-              >
-                <option value="" disabled>
-                  Select area...
-                </option>
-                {MANUAL_AREA_OPTIONS.map((area) => (
-                  <option key={area} value={area}>
-                    {area}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Choose neighborhood manually"
+                  defaultValue=""
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      void setManualArea(e.target.value);
+                      setShowAreaPicker(false);
+                    }
+                  }}
+                  className="rounded-full border border-sand bg-cream px-2.5 py-1 text-xs font-medium text-charcoal focus:border-terracotta focus:outline-none"
+                >
+                  <option value="" disabled>
+                    Select area...
                   </option>
-                ))}
-              </select>
+                  {MANUAL_AREA_OPTIONS.map((area) => (
+                    <option key={area} value={area}>
+                      {area}
+                    </option>
+                  ))}
+                </select>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (customArea.trim()) {
+                      void setManualArea(customArea.trim());
+                      setCustomArea('');
+                      setShowAreaPicker(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1"
+                >
+                  <input
+                    type="text"
+                    value={customArea}
+                    onChange={(e) => setCustomArea(e.target.value)}
+                    placeholder="Or type city/area"
+                    aria-label="Type custom city or area"
+                    className="w-32 rounded-full border border-sand bg-cream px-2.5 py-1 text-xs text-charcoal focus:border-terracotta focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-full bg-charcoal px-2.5 py-1 text-[11px] font-semibold text-cream"
+                  >
+                    Set
+                  </button>
+                </form>
+              </div>
             )}
           </div>
 
@@ -233,13 +264,23 @@ export function DiscoverView() {
         </div>
       )}
 
+      {!userCoords && location.errorMessage && (
+        <p className="text-xs text-charcoal-muted">
+          {location.errorMessage}
+        </p>
+      )}
+
       {/* Subtle Active Location + Quick Sort Indicator */}
       {userCoords && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-charcoal-muted">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 text-terracotta" />
             {location.status === 'granted'
-              ? 'Showing approximate distance from your location'
+              ? loadingVenues
+                ? 'Finding nearby cafés & spots...'
+                : nearbyVenues.length > 0
+                  ? `Showing ${nearbyVenues.length} local spots · © OpenStreetMap contributors`
+                  : 'Showing approximate distance from your location'
               : `Showing distances near ${location.manualArea}`}
           </span>
 

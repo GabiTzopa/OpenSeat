@@ -29,6 +29,7 @@ export function ProfileView() {
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customCity, setCustomCity] = useState('');
 
   useEffect(() => {
     if (!profile) return;
@@ -195,8 +196,8 @@ export function ProfileView() {
                     ? 'Using browser location (approximate distance only)'
                     : location.manualArea
                       ? `Manual area: ${location.manualArea}`
-                      : location.status === 'denied'
-                        ? 'Permission declined — pick an area manually'
+                      : location.errorMessage
+                        ? location.errorMessage
                         : 'Not set — optional for nearest distance sorting'}
                 </p>
               </div>
@@ -212,7 +213,7 @@ export function ProfileView() {
                 {location.status === 'requesting'
                   ? 'Requesting...'
                   : location.status === 'granted'
-                    ? 'Refresh location'
+                    ? 'Update location'
                     : 'Use my location'}
               </button>
               {(location.status === 'granted' || location.manualArea) && (
@@ -227,7 +228,7 @@ export function ProfileView() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor="profile-manual-area"
               className="text-xs text-charcoal-muted"
@@ -249,7 +250,31 @@ export function ProfileView() {
                 </option>
               ))}
             </select>
+
+            <input
+              type="text"
+              value={customCity}
+              onChange={(e) => setCustomCity(e.target.value)}
+              placeholder="Or type city / area"
+              aria-label="Custom city or neighborhood"
+              className="w-36 rounded-full border border-sand bg-card px-3 py-1 text-xs text-charcoal focus:border-terracotta focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (customCity.trim()) {
+                  void setManualArea(customCity.trim());
+                  setCustomCity('');
+                }
+              }}
+              className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-charcoal hover:bg-sand-soft"
+            >
+              Set area
+            </button>
           </div>
+          <p className="text-[11px] text-charcoal-muted">
+            Nearby venues powered by © OpenStreetMap contributors.
+          </p>
         </div>
 
         {/* Optional +1 Companion */}
