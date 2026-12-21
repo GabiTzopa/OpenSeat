@@ -112,12 +112,44 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
       ).toBeInTheDocument();
     });
 
+    // Share plan and "I'm here" safety shortcuts
+    await user.click(
+      within(chatDialog).getByRole('button', { name: /Share plan/i }),
+    );
+    expect(
+      within(chatDialog).getByText(/Ready to send to a friend:/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(chatDialog).getByRole('button', { name: /I'm here/i }),
+    );
+    await waitFor(() => {
+      expect(
+        within(chatDialog).getByText(/Just pulled up to the table/i),
+      ).toBeInTheDocument();
+    });
+
     await user.click(
       within(chatDialog).getByRole('button', { name: /Close chat/i }),
     );
 
-    // Switch to Hosting tab to accept Liam Patel (+1 Hannah -> takes remaining 2 seats on table-host-1)
+    // Switch to Hosting tab to see icebreaker, vouch, reliability, and accept Liam Patel
     await user.click(screen.getByRole('tab', { name: /Hosting/i }));
+    expect(
+      screen.getByText(/Reliable regular · 4\/4 showed up/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Hannah is the funniest person/i),
+    ).toBeInTheDocument();
+
+    // Mark attendance for Chloe Kim
+    const attendanceGroup = screen.getByRole('group', {
+      name: /Mark attendance for Chloe Kim/i,
+    });
+    await user.click(
+      within(attendanceGroup).getByRole('button', { name: /Showed up/i }),
+    );
+
     const liamRequest = screen.getByText(/Liam Patel/i).closest('div[data-request-card]');
     expect(liamRequest).not.toBeNull();
     await user.click(
@@ -227,5 +259,49 @@ describe('CreateTableView, MyTablesView, and TableChatDrawer', () => {
         within(chatDialog).getByText(/Network unavailable/i),
       ).toBeInTheDocument();
     });
+  });
+
+  it('opens Next Round check-in on an ended Table and unlocks a mutual 1-on-1 Table', async () => {
+    const user = userEvent.setup();
+    render(
+      <OpenSeatProvider>
+        <AppTestHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('Nav Tables'));
+
+    const endedCard = screen
+      .getByText('Coffee & vinyl swap at Four Barrel')
+      .closest('article');
+    expect(endedCard).not.toBeNull();
+    await user.click(endedCard!);
+
+    const nextRoundDialog = screen.getByRole('dialog');
+    expect(
+      within(nextRoundDialog).getByText(
+        /Who would you grab a 1-on-1 coffee with\?/i,
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(nextRoundDialog).getByRole('button', { name: /Maya Lin/i }),
+    );
+    await user.click(
+      within(nextRoundDialog).getByRole('button', { name: /Save Next Round/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/You're in — Mutual 1-on-1 Table unlocked!/i),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('1-on-1 Coffee with Maya Lin'),
+    ).toBeInTheDocument();
   });
 });

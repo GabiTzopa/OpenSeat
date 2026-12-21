@@ -139,4 +139,71 @@ describe('MockTableService', () => {
     const msg = await service.sendMessage('table-seated-1', 'See you at 7!');
     expect(msg.text).toBe('See you at 7!');
   });
+
+  it('saves icebreaker answer and friend vouch on requestSeat', async () => {
+    const service = new MockTableService();
+    const req = await service.requestSeat({
+      tableId: 'table-bowling',
+      note: 'Split Happens',
+      friendVouch: 'Sam makes every lane feel like a party.',
+      bringingPlusOne: 'Sam',
+    });
+
+    expect(req.icebreakerPrompt).toBe('Your go-to bowling team name?');
+    expect(req.note).toBe('Split Happens');
+    expect(req.friendVouch).toBe('Sam makes every lane feel like a party.');
+  });
+
+  it('updates guest reliability score cleanly via markAttendance', async () => {
+    const service = new MockTableService();
+    await service.respondToRequest('req-incoming-2', 'Seated');
+
+    await service.markAttendance('table-host-1', 'user-sora', 'showed_up');
+    let snapshot = await service.getSnapshot();
+    let soraReq = snapshot.requests.find((r) => r.id === 'req-incoming-2');
+    expect(soraReq?.requesterReliability).toEqual({
+      attendedCount: 1,
+      totalCount: 1,
+    });
+
+    // Toggling to no_show adjusts existing record instead of double-counting
+    await service.markAttendance('table-host-1', 'user-sora', 'no_show');
+    snapshot = await service.getSnapshot();
+    soraReq = snapshot.requests.find((r) => r.id === 'req-incoming-2');
+    expect(soraReq?.requesterReliability).toEqual({
+      attendedCount: 0,
+      totalCount: 1,
+    });
+  });
+
+  it('unlocks a private 1-on-1 Table when submitNextRoundPicks matches a mutual pick', async () => {
+    const service = new MockTableService();
+
+    // Selecting Theo only -> no mutual pick
+    const nonMutual = await service.submitNextRoundPicks('table-ended-1', [
+      'attendee-theo',
+    ]);
+    expect(nonMutual.unlockedTables).toHaveLength(0);
+
+    // Selecting Maya Lin -> mutual match!
+    const mutual = await service.submitNextRoundPicks('table-ended-1', [
+      'attendee-maya-lin',
+    ]);
+    expect(mutual.unlockedTables).toHaveLength(1);
+    expect(mutual.unlockedTables[0].isPrivateOneOnOne).toBe(true);
+    expect(mutual.unlockedTables[0].title).toContain('Maya Lin');
+
+    const snapshot = await service.getSnapshot();
+    const myRequest = snapshot.requests.find(
+      (r) => r.tableId === mutual.unlockedTables[0].id,
+    );
+    expect(myRequest?.status).toBe('Seated');
+
+    // Chat is immediately unlocked on the mutual 1-on-1 Table
+    const msg = await service.sendMessage(
+      mutual.unlockedTables[0].id,
+      'Thursday morning espresso?',
+    );
+    expect(msg.text).toBe('Thursday morning espresso?');
+  });
 });

@@ -7,6 +7,13 @@ export type TableVibe =
 
 export type SeatStatus = 'Pending' | 'Claimed' | 'Seated' | 'Declined';
 
+export type AttendanceOutcome = 'showed_up' | 'no_show';
+
+export interface ReliabilityStats {
+  attendedCount: number;
+  totalCount: number;
+}
+
 export interface PlusOneCompanion {
   name: string;
   relation: string;
@@ -21,6 +28,7 @@ export interface UserProfile {
   avatarInitials: string;
   avatarColor: string;
   plusOneDefault: PlusOneCompanion | null;
+  reliability: ReliabilityStats;
 }
 
 export interface TableParticipant {
@@ -39,6 +47,7 @@ export interface TableHost {
   vibeBio: string;
   avatarInitials: string;
   avatarColor: string;
+  reliability?: ReliabilityStats;
   friendJoining?: {
     name: string;
     note: string;
@@ -50,14 +59,20 @@ export interface TableListing {
   title: string;
   vibe: TableVibe;
   dateTimeLabel: string;
+  startsAt: string;
   isTonight: boolean;
+  isEnded?: boolean;
   neighborhood: string;
   venueHint: string;
+  publicVenue: boolean;
+  icebreakerPrompt?: string;
   openSeatsTotal: number;
   openSeatsRemaining: number;
   isGroupFirst: boolean;
   plusOneWelcome: boolean;
   instantClaim?: boolean;
+  isPrivateOneOnOne?: boolean;
+  attendanceByGuest?: Record<string, AttendanceOutcome>;
   host: TableHost;
   participants: TableParticipant[];
   createdAt: string;
@@ -72,7 +87,10 @@ export interface SeatRequest {
   requesterVibe: string;
   avatarInitials: string;
   avatarColor: string;
+  requesterReliability?: ReliabilityStats;
+  icebreakerPrompt?: string;
   note?: string;
+  friendVouch?: string;
   bringingPlusOne?: string | null;
   seatsRequested: 1 | 2;
   status: SeatStatus;
@@ -95,15 +113,20 @@ export interface OpenSeatSnapshot {
   tables: TableListing[];
   requests: SeatRequest[];
   messagesByTable: Record<string, ChatMessage[]>;
+  nextRoundPicksByTable: Record<string, string[]>;
+  mutualNextRoundByTable: Record<string, string[]>;
 }
 
 export interface CreateTableInput {
   title: string;
   vibe: TableVibe;
   dateTimeLabel: string;
+  startsAt?: string;
   isTonight: boolean;
   neighborhood: string;
   venueHint?: string;
+  publicVenue?: boolean;
+  icebreakerPrompt?: string;
   openSeatsTotal: number;
   plusOneWelcome: boolean;
   hostFriendName?: string;
@@ -113,5 +136,6 @@ export interface CreateTableInput {
 export interface RequestSeatInput {
   tableId: string;
   note?: string;
+  friendVouch?: string;
   bringingPlusOne?: string | null;
 }

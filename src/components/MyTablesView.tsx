@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Coffee, MessageCircle } from 'lucide-react';
 import { useOpenSeat } from '../context/OpenSeatContext';
-import type { SeatStatus } from '../types/openseat';
+import type { SeatStatus, TableListing } from '../types/openseat';
+import { formatReliabilityLabel, isTableExpired } from '../utils/tableHelpers';
+import { NextRoundModal } from './NextRoundModal';
 import { TableChatDrawer } from './TableChatDrawer';
 
 type TablesSubTab = 'attending' | 'hosting';
@@ -50,11 +52,15 @@ export function MyTablesView() {
   const {
     snapshot,
     respondToRequest,
+    markAttendance,
     openTableChat,
     setActiveTab,
   } = useOpenSeat();
 
   const [subTab, setSubTab] = useState<TablesSubTab>('attending');
+  const [nextRoundTable, setNextRoundTable] = useState<TableListing | null>(
+    null,
+  );
 
   if (!snapshot) return null;
 
@@ -72,7 +78,7 @@ export function MyTablesView() {
   };
 
   const hostedTables = snapshot.tables.filter(
-    (t) => t.host.id === currentUserId,
+    (t) => t.host.id === currentUserId && !t.isPrivateOneOnOne,
   );
 
   const myRequests = snapshot.requests.filter(
@@ -150,17 +156,28 @@ export function MyTablesView() {
                 const table = snapshot.tables.find((t) => t.id === req.tableId);
                 if (!table) return null;
                 const isSeated = req.status === 'Seated';
+                const ended = isTableExpired(table);
+                const picksDone =
+                  (snapshot.nextRoundPicksByTable[table.id]?.length ?? 0) > 0;
 
                 return (
                   <article
                     key={req.id}
                     onClick={() => {
-                      if (isSeated) openTableChat(table.id);
+                      if (ended && isSeated) {
+                        setNextRoundTable(table);
+                      } else if (isSeated) {
+                        openTableChat(table.id);
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (isSeated && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
-                        openTableChat(table.id);
+                        if (ended) {
+                          setNextRoundTable(table);
+                        } else {
+                          openTableChat(table.id);
+                        }
                       }
                     }}
                     tabIndex={isSeated ? 0 : undefined}
@@ -172,7 +189,14 @@ export function MyTablesView() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <StatusIndicator status={req.status} />
+                      {ended && isSeated ? (
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-terracotta-dark">
+                          <span className="h-2 w-2 rounded-full bg-terracotta" />
+                          <span>Ended · Next Round open</span>
+                        </span>
+                      ) : (
+                        <StatusIndicator status={req.status} />
+                      )}
                       <span className="text-xs text-charcoal-muted">
                         {table.dateTimeLabel}
                       </span>
@@ -183,7 +207,10 @@ export function MyTablesView() {
                     </h2>
 
                     <p className="mt-1 text-xs text-charcoal-muted">
-                      {table.neighborhood} · Hosted by {table.host.name}
+                      {table.neighborhood} ·{' '}
+                      {table.isPrivateOneOnOne
+                        ? 'Mutual 1-on-1 Table'
+                        : `Hosted by ${table.host.name}`}
                       {req.bringingPlusOne ? ` · +1 ${req.bringingPlusOne}` : ''}
                     </p>
 
@@ -193,8 +220,27 @@ export function MyTablesView() {
                       </p>
                     )}
 
-                    <div className="mt-5 border-t border-sand/60 pt-3.5">
-                      {isSeated ? (
+                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-sand/60 pt-3.5">
+                      {ended && isSeated ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-terracotta-dark">
+                            <Coffee className="h-3.5 w-3.5" />
+                            {picksDone
+                              ? 'Update Next Round picks'
+                              : 'Next Round check-in'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTableChat(table.id);
+                            }}
+                            className="text-xs font-semibold text-charcoal-muted hover:text-charcoal"
+                          >
+                            View chat
+                          </button>
+                        </>
+                      ) : isSeated ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sage">
                           <MessageCircle className="h-3.5 w-3.5" />
                           Open Table Group Chat
@@ -222,7 +268,7 @@ export function MyTablesView() {
         <section className="space-y-6">
           {hostedTables.length === 0 ? (
             <div className="rounded-3xl border border-sand/70 bg-card px-6 py-10 text-center text-sm text-charcoal-muted">
-              You haven&apos;t opened a table yet. Tap Host (+) to post one.
+              You haven&apos;t opened a table yet. Tap Host to post one.
             </div>
           ) : (
             hostedTables.map((table) => {
@@ -268,22 +314,70 @@ export function MyTablesView() {
                     </button>
                   </div>
 
-                  {/* Seated Guests Summary */}
+                  {/* Seated Guests + Quiet Attendance Marker */}
                   {seatedGuests.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      <span className="font-medium text-charcoal-muted">
-                        Seated:
+                    <div className="mt-4 space-y-2 border-t border-sand/60 pt-4">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-charcoal-muted">
+                        Seated guests &amp; attendance
                       </span>
-                      {seatedGuests.map((guest) => (
-                        <span
-                          key={guest.id}
-                          className="inline-flex items-center gap-1.5 font-semibold text-sage"
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-sage" />
-                          {guest.name}
-                          {guest.plusOne ? ` + ${guest.plusOne}` : ''}
-                        </span>
-                      ))}
+                      <div className="space-y-2">
+                        {seatedGuests.map((guest) => {
+                          const outcome = table.attendanceByGuest?.[guest.id];
+                          return (
+                            <div
+                              key={guest.id}
+                              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-sage">
+                                <span className="h-1.5 w-1.5 rounded-full bg-sage" />
+                                <span>{guest.name}</span>
+                                {guest.plusOne ? ` + ${guest.plusOne}` : ''}
+                              </span>
+
+                              <div
+                                role="group"
+                                aria-label={`Mark attendance for ${guest.name}`}
+                                className="inline-flex items-center gap-1.5"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void markAttendance(
+                                      table.id,
+                                      guest.id,
+                                      'showed_up',
+                                    )
+                                  }
+                                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                    outcome === 'showed_up'
+                                      ? 'bg-sage text-white'
+                                      : 'bg-paper text-charcoal-muted hover:text-charcoal'
+                                  }`}
+                                >
+                                  Showed up
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void markAttendance(
+                                      table.id,
+                                      guest.id,
+                                      'no_show',
+                                    )
+                                  }
+                                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                    outcome === 'no_show'
+                                      ? 'bg-charcoal text-cream'
+                                      : 'bg-paper text-charcoal-muted hover:text-charcoal'
+                                  }`}
+                                >
+                                  No-show
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
 
@@ -317,7 +411,7 @@ export function MyTablesView() {
                                 >
                                   {req.avatarInitials}
                                 </div>
-                                <div>
+                                <div className="space-y-1">
                                   <div className="flex flex-wrap items-center gap-2.5">
                                     <p className="text-sm font-semibold text-charcoal">
                                       {req.requesterName}, {req.requesterAge}
@@ -327,16 +421,33 @@ export function MyTablesView() {
                                     )}
                                     {req.bringingPlusOne && (
                                       <span className="text-xs font-medium text-terracotta-dark">
-                                        +1 {req.bringingPlusOne} (2 seats)
+                                        Pair (+1 {req.bringingPlusOne} · 2 seats)
                                       </span>
                                     )}
                                   </div>
-                                  <p className="mt-0.5 text-xs text-charcoal-muted">
-                                    {req.requesterVibe}
+
+                                  <p className="text-[11px] font-medium text-charcoal-muted">
+                                    {formatReliabilityLabel(
+                                      req.requesterReliability,
+                                    )}
                                   </p>
+
                                   {req.note && (
-                                    <p className="mt-1.5 text-xs italic text-charcoal">
-                                      &ldquo;{req.note}&rdquo;
+                                    <p className="text-xs text-charcoal">
+                                      {req.icebreakerPrompt ? (
+                                        <span className="text-charcoal-muted">
+                                          {req.icebreakerPrompt}{' '}
+                                        </span>
+                                      ) : null}
+                                      <span className="italic">
+                                        &ldquo;{req.note}&rdquo;
+                                      </span>
+                                    </p>
+                                  )}
+
+                                  {req.friendVouch && (
+                                    <p className="text-xs text-charcoal-muted">
+                                      Vouch: &ldquo;{req.friendVouch}&rdquo;
                                     </p>
                                   )}
                                 </div>
@@ -381,6 +492,10 @@ export function MyTablesView() {
       )}
 
       <TableChatDrawer />
+      <NextRoundModal
+        table={nextRoundTable}
+        onClose={() => setNextRoundTable(null)}
+      />
     </div>
   );
 }

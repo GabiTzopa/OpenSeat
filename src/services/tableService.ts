@@ -1,5 +1,6 @@
 import { createSeedSnapshot } from '../data/seedData';
 import type {
+  AttendanceOutcome,
   ChatMessage,
   CreateTableInput,
   OpenSeatSnapshot,
@@ -8,6 +9,7 @@ import type {
   TableListing,
   UserProfile,
 } from '../types/openseat';
+import { isTableExpired } from '../utils/tableHelpers';
 
 export const STORAGE_KEY = 'openseat_mvp_state_v1';
 
@@ -21,6 +23,15 @@ export interface TableService {
   ): Promise<SeatRequest>;
   sendMessage(tableId: string, text: string): Promise<ChatMessage>;
   updateProfile(patch: Partial<UserProfile>): Promise<UserProfile>;
+  markAttendance(
+    tableId: string,
+    guestId: string,
+    outcome: AttendanceOutcome,
+  ): Promise<OpenSeatSnapshot>;
+  submitNextRoundPicks(
+    tableId: string,
+    attendeeIds: string[],
+  ): Promise<{ unlockedTables: TableListing[] }>;
   resetDemo(): Promise<OpenSeatSnapshot>;
 }
 
@@ -77,6 +88,15 @@ export class MockTableService implements TableService {
       ) {
         throw new Error('Invalid stored OpenSeat snapshot');
       }
+      if (!parsed.profile.reliability) {
+        parsed.profile.reliability = { attendedCount: 0, totalCount: 0 };
+      }
+      if (!parsed.nextRoundPicksByTable || typeof parsed.nextRoundPicksByTable !== 'object') {
+        parsed.nextRoundPicksByTable = {};
+      }
+      if (!parsed.mutualNextRoundByTable || typeof parsed.mutualNextRoundByTable !== 'object') {
+        parsed.mutualNextRoundByTable = {};
+      }
       return parsed;
     } catch {
       const seed = createSeedSnapshot();
@@ -114,15 +134,22 @@ export class MockTableService implements TableService {
     const { profile } = state;
     const friendName = input.hostFriendName?.trim() || '';
     const tableId = makeId('table');
+    const defaultOffsetHours = input.isTonight ? 4 : 30;
+    const startsAt =
+      input.startsAt ||
+      new Date(Date.now() + defaultOffsetHours * 3_600_000).toISOString();
 
     const newTable: TableListing = {
       id: tableId,
       title,
       vibe: input.vibe,
       dateTimeLabel: input.dateTimeLabel.trim() || 'Tonight · 8:00 PM',
+      startsAt,
       isTonight: input.isTonight,
       neighborhood,
       venueHint: input.venueHint?.trim() || neighborhood,
+      publicVenue: input.publicVenue ?? true,
+      icebreakerPrompt: input.icebreakerPrompt?.trim() || undefined,
       openSeatsTotal: seats,
       openSeatsRemaining: seats,
       isGroupFirst: seats >= 2 || Boolean(friendName),
@@ -136,6 +163,7 @@ export class MockTableService implements TableService {
         vibeBio: profile.vibeBio,
         avatarInitials: profile.avatarInitials,
         avatarColor: profile.avatarColor,
+        reliability: profile.reliability,
         friendJoining: friendName
           ? { name: friendName, note: `Joined by ${friendName} (friend)` }
           : null,
@@ -175,6 +203,9 @@ export class MockTableService implements TableService {
     const table = state.tables.find((t) => t.id === input.tableId);
     if (!table) {
       throw new Error('Table not found.');
+    }
+    if (isTableExpired(table)) {
+      throw new Error('This table has already started or ended.');
     }
     if (table.host.id === state.profile.id) {
       throw new Error('You cannot request a seat at your own table.');
@@ -219,7 +250,10 @@ export class MockTableService implements TableService {
       requesterVibe: state.profile.vibeBio,
       avatarInitials: state.profile.avatarInitials,
       avatarColor: state.profile.avatarColor,
+      requesterReliability: state.profile.reliability,
+      icebreakerPrompt: table.icebreakerPrompt,
       note: input.note?.trim() || undefined,
+      friendVouch: input.friendVouch?.trim() || undefined,
       bringingPlusOne: plusOneName,
       seatsRequested,
       status,
@@ -369,7 +403,6 @@ export class MockTableService implements TableService {
     };
     state.profile = nextProfile;
 
-    // Keep user's hosted tables and active requests synchronized with profile identity
     for (const table of state.tables) {
       if (table.host.id === nextProfile.id) {
         table.host.name = nextProfile.name;
@@ -395,6 +428,164 @@ export class MockTableService implements TableService {
 
     this.writeState(state);
     return structuredClone(nextProfile);
+  }
+
+  async markAttendance(
+    tableId: string,
+    guestId: string,
+    outcome: AttendanceOutcome,
+  ): Promise<OpenSeatSnapshot> {
+    const state = this.readState();
+    const table = state.tables.find((t) => t.id === tableId);
+    if (!table) {
+      throw new Error('Table not found.');
+    }
+
+    const prevOutcome = table.attendanceByGuest?.[guestId];
+    if (prevOutcome === outcome) {
+      return structuredClone(state);
+    }
+
+    table.attendanceByGuest = {
+      ...(table.attendanceByGuest ?? {}),
+      [guestId]: outcome,
+    };
+
+    const existingReq = state.requests.find(
+      (r) => r.requesterId === guestId && r.requesterReliability,
+    );
+    const baseReliability =
+      guestId === state.profile.id
+        ? state.profile.reliability
+        : (existingReq?.requesterReliability ?? {
+            attendedCount: 0,
+            totalCount: 0,
+          });
+
+    let { attendedCount, totalCount } = baseReliability;
+    if (!prevOutcome) {
+      totalCount += 1;
+      if (outcome === 'showed_up') attendedCount += 1;
+    } else if (prevOutcome === 'showed_up' && outcome === 'no_show') {
+      attendedCount = Math.max(0, attendedCount - 1);
+    } else if (prevOutcome === 'no_show' && outcome === 'showed_up') {
+      attendedCount += 1;
+    }
+
+    const nextReliability = { attendedCount, totalCount };
+
+    for (const req of state.requests) {
+      if (req.requesterId === guestId) {
+        req.requesterReliability = { ...nextReliability };
+      }
+    }
+    if (guestId === state.profile.id) {
+      state.profile.reliability = { ...nextReliability };
+    }
+
+    this.writeState(state);
+    return structuredClone(state);
+  }
+
+  async submitNextRoundPicks(
+    tableId: string,
+    attendeeIds: string[],
+  ): Promise<{ unlockedTables: TableListing[] }> {
+    const state = this.readState();
+    const sourceTable = state.tables.find((t) => t.id === tableId);
+    if (!sourceTable) {
+      throw new Error('Table not found.');
+    }
+
+    const uniqueIds = Array.from(new Set(attendeeIds));
+    state.nextRoundPicksByTable[tableId] = uniqueIds;
+
+    const mutualPool = new Set(state.mutualNextRoundByTable[tableId] ?? []);
+    const unlockedTables: TableListing[] = [];
+
+    for (const attendeeId of uniqueIds) {
+      if (!mutualPool.has(attendeeId)) continue;
+      const partner = sourceTable.participants.find((p) => p.id === attendeeId);
+      if (!partner) continue;
+
+      const oneOnOneId = `next-round-${tableId}-${attendeeId}`;
+      const alreadyExists = state.tables.some((t) => t.id === oneOnOneId);
+      if (alreadyExists) continue;
+
+      const newOneOnOne: TableListing = {
+        id: oneOnOneId,
+        title: `1-on-1 Coffee with ${partner.name}`,
+        vibe: 'Coffee & Walk',
+        dateTimeLabel: 'This week · Pick a time',
+        startsAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
+        isTonight: false,
+        neighborhood: sourceTable.neighborhood,
+        venueHint: 'Neighborhood café',
+        publicVenue: true,
+        openSeatsTotal: 0,
+        openSeatsRemaining: 0,
+        isGroupFirst: false,
+        plusOneWelcome: false,
+        isPrivateOneOnOne: true,
+        createdAt: new Date().toISOString(),
+        host: {
+          id: partner.id,
+          name: partner.name,
+          age: sourceTable.host.id === partner.id ? sourceTable.host.age : 28,
+          vibeBio: `Mutual Next Round from "${sourceTable.title}"`,
+          avatarInitials: partner.avatarInitials,
+          avatarColor: partner.avatarColor,
+          reliability:
+            sourceTable.host.id === partner.id
+              ? sourceTable.host.reliability
+              : undefined,
+        },
+        participants: [
+          partner,
+          {
+            id: state.profile.id,
+            name: state.profile.name,
+            avatarInitials: state.profile.avatarInitials,
+            avatarColor: state.profile.avatarColor,
+            role: 'guest',
+          },
+        ],
+      };
+
+      state.tables.unshift(newOneOnOne);
+      state.requests.unshift({
+        id: makeId('req-1on1'),
+        tableId: oneOnOneId,
+        requesterId: state.profile.id,
+        requesterName: state.profile.name,
+        requesterAge: state.profile.age,
+        requesterVibe: state.profile.vibeBio,
+        avatarInitials: state.profile.avatarInitials,
+        avatarColor: state.profile.avatarColor,
+        requesterReliability: state.profile.reliability,
+        note: `Mutual Next Round from ${sourceTable.title}`,
+        seatsRequested: 1,
+        status: 'Seated',
+        createdAt: new Date().toISOString(),
+      });
+      state.messagesByTable[oneOnOneId] = [
+        {
+          id: makeId('msg-1on1'),
+          tableId: oneOnOneId,
+          senderId: 'system',
+          senderName: 'OpenSeat',
+          avatarInitials: 'OS',
+          text: `You're in — Mutual 1-on-1 Table unlocked with ${partner.name}! Pick a café and time here.`,
+          timestampLabel: formatNowLabel(),
+          isSystem: true,
+        },
+      ];
+
+      unlockedTables.push(newOneOnOne);
+    }
+
+    this.writeState(state);
+    return { unlockedTables: structuredClone(unlockedTables) };
   }
 
   async resetDemo(): Promise<OpenSeatSnapshot> {

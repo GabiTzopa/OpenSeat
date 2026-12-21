@@ -10,12 +10,14 @@ import {
 } from 'react';
 import { createTableService, type TableService } from '../services/tableService';
 import type {
+  AttendanceOutcome,
   CreateTableInput,
   OpenSeatSnapshot,
   RequestSeatInput,
   TableListing,
   UserProfile,
 } from '../types/openseat';
+import { isTableExpired } from '../utils/tableHelpers';
 
 export type NavTab = 'discover' | 'host' | 'tables' | 'profile';
 export type DiscoverFilter = 'All' | 'Tonight' | 'Group-first' | '+1 Welcome';
@@ -54,6 +56,15 @@ interface OpenSeatContextValue {
   ) => Promise<void>;
   sendMessage: (tableId: string, text: string) => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  markAttendance: (
+    tableId: string,
+    guestId: string,
+    outcome: AttendanceOutcome,
+  ) => Promise<void>;
+  submitNextRoundPicks: (
+    tableId: string,
+    attendeeIds: string[],
+  ) => Promise<TableListing[]>;
   resetDemo: () => Promise<void>;
   openTableChat: (tableId: string) => void;
   closeTableChat: () => void;
@@ -223,6 +234,46 @@ export function OpenSeatProvider({
     [pushToast, refresh],
   );
 
+  const markAttendance = useCallback(
+    async (tableId: string, guestId: string, outcome: AttendanceOutcome) => {
+      const next = await serviceRef.current.markAttendance(
+        tableId,
+        guestId,
+        outcome,
+      );
+      setSnapshot(next);
+      pushToast({
+        title: outcome === 'showed_up' ? 'Marked showed up' : 'Marked no-show',
+        subtitle: 'Reliability updated quietly.',
+        tone: 'neutral',
+      });
+    },
+    [pushToast],
+  );
+
+  const submitNextRoundPicks = useCallback(
+    async (tableId: string, attendeeIds: string[]) => {
+      const { unlockedTables } =
+        await serviceRef.current.submitNextRoundPicks(tableId, attendeeIds);
+      await refresh();
+      if (unlockedTables.length > 0) {
+        pushToast({
+          title: "You're in — Mutual 1-on-1 Table unlocked!",
+          subtitle: `Check Attending to open your 1-on-1 chat with ${unlockedTables[0].host.name}.`,
+          tone: 'seated',
+        });
+      } else {
+        pushToast({
+          title: 'Next Round picks saved',
+          subtitle: "We'll quietly unlock a 1-on-1 Table if it's mutual.",
+          tone: 'neutral',
+        });
+      }
+      return unlockedTables;
+    },
+    [pushToast, refresh],
+  );
+
   const resetDemo = useCallback(async () => {
     const seed = await serviceRef.current.resetDemo();
     setSnapshot(seed);
@@ -255,6 +306,8 @@ export function OpenSeatProvider({
     );
 
     return snapshot.tables.filter((table) => {
+      if (table.isPrivateOneOnOne) return false;
+      if (isTableExpired(table)) return false;
       if (table.openSeatsRemaining <= 0) return false;
       if (skippedTableIds.includes(table.id)) return false;
       if (activeRequestedTableIds.has(table.id)) return false;
@@ -304,6 +357,8 @@ export function OpenSeatProvider({
       respondToRequest,
       sendMessage,
       updateProfile,
+      markAttendance,
+      submitNextRoundPicks,
       resetDemo,
       openTableChat,
       closeTableChat,
@@ -321,6 +376,7 @@ export function OpenSeatProvider({
       enterApp,
       hasEnteredApp,
       loading,
+      markAttendance,
       openTableChat,
       pendingIncomingCount,
       requestSeat,
@@ -331,6 +387,7 @@ export function OpenSeatProvider({
       skipTable,
       skippedTableIds,
       snapshot,
+      submitNextRoundPicks,
       toasts,
       updateProfile,
     ],

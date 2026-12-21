@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useOpenSeat } from '../context/OpenSeatContext';
+import { formatReliabilityLabel } from '../utils/tableHelpers';
 
 export function ProfileView() {
   const { snapshot, updateProfile, resetDemo } = useOpenSeat();
@@ -96,7 +97,7 @@ export function ProfileView() {
             {profile.name}, {profile.age}
           </p>
           <p className="text-xs font-medium text-charcoal-muted">
-            {profile.neighborhood}
+            {profile.neighborhood} · {formatReliabilityLabel(profile.reliability)}
           </p>
         </div>
       </div>

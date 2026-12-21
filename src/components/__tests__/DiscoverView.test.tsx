@@ -94,14 +94,23 @@ describe('DiscoverView', () => {
 
     const modal = screen.getByRole('dialog');
     expect(
+      within(modal).getByText(/Your go-to coffee order\?/i),
+    ).toBeInTheDocument();
+    expect(
       within(modal).getByText(/1 open seat left — solo only/i),
     ).toBeInTheDocument();
-    const plusOneSwitch = within(modal).getByRole('switch');
-    expect(plusOneSwitch).toBeDisabled();
+    const pairBtn = within(modal).getByRole('button', {
+      name: /Requesting as a pair/i,
+    });
+    expect(pairBtn).toBeDisabled();
 
     await user.type(
-      within(modal).getByPlaceholderText(/Add a quick 1-line note/i),
-      'Love Sightglass pour-overs!',
+      within(modal).getByPlaceholderText(/Answer in 1 line/i),
+      'Double oat cortado!',
+    );
+    await user.type(
+      within(modal).getByPlaceholderText(/Why you should sit with us/i),
+      'Always early and love book recs.',
     );
     await user.click(
       within(modal).getByRole('button', { name: /Send seat request/i }),
@@ -111,6 +120,26 @@ describe('DiscoverView', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(screen.getByText(/Seat requested/i)).toBeInTheDocument();
+  });
+
+  it('filters expired tables out of Discover and shows calm countdowns on active tables', async () => {
+    const user = userEvent.setup();
+    render(
+      <OpenSeatProvider>
+        <DiscoverHarness />
+      </OpenSeatProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^List$/i }));
+    expect(
+      screen.queryByText('Early morning espresso run'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Starts in 3h/i)).toBeInTheDocument();
+    expect(screen.getByText(/Closing soon/i)).toBeInTheDocument();
   });
 
   it('shows own hosted table with "Hosting · Your Table" and "Manage in My Tables" instead of Request a seat', async () => {

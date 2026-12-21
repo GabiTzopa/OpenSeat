@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { TableListing } from '../types/openseat';
+import {
+  formatCountdownLabel,
+  formatReliabilityLabel,
+} from '../utils/tableHelpers';
 import { SeatCircles } from './SeatCircles';
 
 interface TableCardProps {
@@ -22,6 +26,8 @@ export function TableCard({
 }: TableCardProps) {
   const [expanded, setExpanded] = useState(false);
 
+  const countdown = formatCountdownLabel(table);
+
   // Max 1 understated badge per card
   const singleBadge = isOwnTable
     ? { label: 'Hosting · Your Table', tone: 'text-charcoal font-bold' }
@@ -34,13 +40,15 @@ export function TableCard({
   return (
     <article className="flex h-full flex-col justify-between rounded-3xl border border-sand/70 bg-card p-6 sm:p-8">
       <div>
-        {/* 1. Title + Time/Neighborhood (with at most 1 subtle badge) */}
+        {/* 1. Title + Time/Neighborhood + Countdown (with at most 1 subtle badge) */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs font-medium tracking-wide text-charcoal-muted">
-            {table.dateTimeLabel} · {table.neighborhood}
+            {table.dateTimeLabel} · {table.neighborhood} · {countdown}
           </p>
           {singleBadge && (
-            <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${singleBadge.tone}`}>
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${singleBadge.tone}`}
+            >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   isOwnTable
@@ -63,7 +71,7 @@ export function TableCard({
           {table.title}
         </h2>
 
-        {/* 2. SeatCircles + single concise status line */}
+        {/* 2. SeatCircles + plain label */}
         <div className="mt-5 border-y border-sand/60 py-4">
           <SeatCircles table={table} />
         </div>
@@ -74,7 +82,7 @@ export function TableCard({
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
             aria-expanded={expanded}
-            className="flex w-full items-start gap-3.5 text-left group"
+            className="group flex w-full items-start gap-3.5 text-left"
           >
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
@@ -107,14 +115,20 @@ export function TableCard({
           </button>
 
           {expanded && (
-            <div className="mt-3 pl-[54px] text-xs text-charcoal-muted space-y-1">
-              {table.venueHint && table.venueHint !== table.neighborhood && (
-                <p>Spot: {table.venueHint}</p>
-              )}
+            <div className="mt-3 space-y-1 pl-[54px] text-xs text-charcoal-muted">
+              <p>{formatReliabilityLabel(table.host.reliability)}</p>
               <p>
-                {table.vibe}
-                {table.instantClaim ? ' · Instant claim available' : ''}
+                {table.venueHint && table.venueHint !== table.neighborhood
+                  ? `${table.venueHint} · `
+                  : ''}
+                {table.publicVenue ? 'Public venue' : 'Private spot'} · {table.vibe}
+                {table.instantClaim ? ' · Instant claim' : ''}
               </p>
+              {table.icebreakerPrompt && (
+                <p className="italic text-charcoal">
+                  Icebreaker: &ldquo;{table.icebreakerPrompt}&rdquo;
+                </p>
+              )}
             </div>
           )}
         </div>
