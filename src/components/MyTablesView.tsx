@@ -188,7 +188,7 @@ export function MyTablesView() {
                         : 'border-sand/70'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       {ended && isSeated ? (
                         <span className="inline-flex items-center gap-2 text-xs font-bold text-terracotta-dark">
                           <span className="h-2 w-2 rounded-full bg-terracotta" />
@@ -197,7 +197,7 @@ export function MyTablesView() {
                       ) : (
                         <StatusIndicator status={req.status} />
                       )}
-                      <span className="text-xs text-charcoal-muted">
+                      <span className="shrink-0 whitespace-nowrap text-xs text-charcoal-muted">
                         {table.dateTimeLabel}
                       </span>
                     </div>

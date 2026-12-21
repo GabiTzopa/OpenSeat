@@ -113,12 +113,12 @@ export function TableChatDrawer() {
               </p>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => void handleSharePlan()}
                 aria-label="Share plan"
-                className="inline-flex items-center gap-1 rounded-full border border-sand bg-card px-3 py-1.5 text-xs font-semibold text-charcoal transition-colors hover:bg-paper"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sand bg-card px-3 py-1.5 text-xs font-semibold text-charcoal transition-colors hover:bg-paper"
               >
                 {sharedSummary ? (
                   <Check className="h-3.5 w-3.5 text-sage" />
