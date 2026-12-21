@@ -2,7 +2,7 @@ import { MockTableService } from '../tableService';
 
 describe('MockTableService', () => {
   it('recovers cleanly to seed data when localStorage contains malformed JSON or null messagesByTable', async () => {
-    window.localStorage.setItem('openseat_mvp_state_v1', '{broken-json');
+    window.localStorage.setItem('openseat_mvp_state_v2', '{broken-json');
     const service = new MockTableService();
     const snapshot = await service.getSnapshot();
 
@@ -10,7 +10,7 @@ describe('MockTableService', () => {
     expect(snapshot.tables.length).toBeGreaterThanOrEqual(6);
 
     window.localStorage.setItem(
-      'openseat_mvp_state_v1',
+      'openseat_mvp_state_v2',
       JSON.stringify({
         profile: true,
         tables: [],
@@ -82,12 +82,12 @@ describe('MockTableService', () => {
 
     // Make a non-owned +1-welcome table have 1 open seat left to verify capacity rejection
     const stored = JSON.parse(
-      window.localStorage.getItem('openseat_mvp_state_v1') || '{}',
+      window.localStorage.getItem('openseat_mvp_state_v2') || '{}',
     );
     const target = stored.tables.find((t: { id: string }) => t.id === 'table-vinyl');
     target.plusOneWelcome = true;
     target.openSeatsRemaining = 1;
-    window.localStorage.setItem('openseat_mvp_state_v1', JSON.stringify(stored));
+    window.localStorage.setItem('openseat_mvp_state_v2', JSON.stringify(stored));
 
     await expect(
       service.requestSeat({

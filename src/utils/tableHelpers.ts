@@ -31,7 +31,14 @@ export function formatCountdownLabel(
   if (isTableExpired(table, now)) {
     return 'Ended';
   }
-  const diffMs = new Date(table.startsAt).getTime() - now;
+  if (!table.startsAt) {
+    return 'Upcoming';
+  }
+  const startMs = new Date(table.startsAt).getTime();
+  if (Number.isNaN(startMs)) {
+    return 'Upcoming';
+  }
+  const diffMs = startMs - now;
   const diffMins = Math.round(diffMs / 60_000);
   if (diffMins <= 90) {
     return 'Closing soon';

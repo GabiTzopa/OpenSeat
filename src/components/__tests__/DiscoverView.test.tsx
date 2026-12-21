@@ -58,7 +58,7 @@ describe('DiscoverView', () => {
   it('opens RequestSeatModal, blocks +1 when only 1 seat remains, and submits a seat request', async () => {
     // Set table-coffee to 1 open seat remaining while keeping +1 welcome true
     window.localStorage.setItem(
-      'openseat_mvp_state_v1',
+      'openseat_mvp_state_v2',
       JSON.stringify(
         await (async () => {
           const { createSeedSnapshot } = await import('../../data/seedData');

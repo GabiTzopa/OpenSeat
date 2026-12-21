@@ -11,7 +11,7 @@ import type {
 } from '../types/openseat';
 import { isTableExpired } from '../utils/tableHelpers';
 
-export const STORAGE_KEY = 'openseat_mvp_state_v1';
+export const STORAGE_KEY = 'openseat_mvp_state_v2';
 
 export interface TableService {
   getSnapshot(): Promise<OpenSeatSnapshot>;
